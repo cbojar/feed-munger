@@ -15,14 +15,15 @@ get started with.
 - [X] Ingest and merge multiple atom feeds and output atom feed
 - [X] Sort data by updated/published date
 - [ ] Sort ascending or descending
-- [ ] Dedupe items with the same ID
+- [X] Dedupe items with the same ID
 - [ ] Clean data (ex: trim whitespace in elements)
-- [ ] Limit number of items in output feed
+- [X] Limit number of items in output feed
 - [X] Ingest rss feed and output atom feed
 - [X] Ingest and merge multiple rss feeds and output atom feed
 - [X] Ingest and merge multiple rss and atom feeds and output atom feed
 - [ ] Output rss feed (make format selectable)
 - [ ] Apply transformation to fields
 - [ ] Sort by arbitrary field
-- [ ] Filter by date
+- [X] Filter by date
+- [X] Filter title by pattern
 - [ ] Filter by arbitrary field

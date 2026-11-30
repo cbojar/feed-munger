@@ -4,14 +4,33 @@ import (
 	"time"
 
 	"github.com/beevik/etree"
+	"github.com/cbojar/feed-munger/configuration"
 	"github.com/cbojar/feed-munger/feeds"
 )
 
 type Feed struct {
 	document *etree.Document
+	filters  EntryFilter
 }
 
-func NewFeed(masthead *feeds.Masthead) *Feed {
+func NewFeed(options *configuration.Options, masthead *feeds.Masthead) *Feed {
+	var filters EntryFilter = &AlwaysEntryFilter{}
+	if options.DeduplicateByID() {
+		filters = FilterByUniqueIDs(filters)
+	}
+
+	if limit := options.Limit(); limit > 0 {
+		filters = FilterByMaxEntries(limit, filters)
+	}
+
+	if titleFilter := options.TitleFilter(); titleFilter != nil {
+		filters = FilterOutByTitle(titleFilter, filters)
+	}
+
+	if noOlderThan := options.NoOlderThan(); noOlderThan != nil {
+		filters = FilterOlderThan(noOlderThan, filters)
+	}
+
 	document := etree.NewDocument()
 	document.CreateProcInst("xml", `version="1.0" encoding="UTF-8"`)
 	root := document.CreateElement("feed")
@@ -119,7 +138,7 @@ func NewFeed(masthead *feeds.Masthead) *Feed {
 
 	root.CreateElement("updated").SetText(time.Now().Format(time.RFC3339))
 
-	return &Feed{document: document}
+	return &Feed{document: document, filters: filters}
 }
 
 func (feed *Feed) AddAllNamespaces(namespaces feeds.Namespaces) {
@@ -139,6 +158,10 @@ func (feed *Feed) AddAllEntries(entries []*feeds.Entry) {
 }
 
 func (feed *Feed) AddEntry(entry *feeds.Entry) {
+	if !feed.filters.ShouldAdd(entry) {
+		return
+	}
+
 	entryXML := feed.document.Root().CreateElement("entry")
 	entryXML.CreateElement("id").SetText(entry.ID)
 	entryXML.CreateElement("title").SetText(entry.Title)

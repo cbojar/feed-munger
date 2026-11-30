@@ -1,0 +1,101 @@
+package out
+
+import (
+	"regexp"
+	"time"
+
+	"github.com/cbojar/feed-munger/feeds"
+	"github.com/hashicorp/go-set"
+)
+
+type EntryFilter interface {
+	ShouldAdd(*feeds.Entry) bool
+}
+
+type AlwaysEntryFilter struct{}
+
+func (*AlwaysEntryFilter) ShouldAdd(*feeds.Entry) bool {
+	return true
+}
+
+type UniqueIDEntryFilter struct {
+	ids  *set.Set[string]
+	next EntryFilter
+}
+
+func FilterByUniqueIDs(next EntryFilter) *UniqueIDEntryFilter {
+	return &UniqueIDEntryFilter{
+		ids:  set.New[string](16),
+		next: next,
+	}
+}
+
+func (filter *UniqueIDEntryFilter) ShouldAdd(entry *feeds.Entry) bool {
+	if entry.ID == "" {
+		return filter.next.ShouldAdd(entry)
+	} else if filter.ids.Contains(entry.ID) {
+		return false
+	} else if !filter.next.ShouldAdd(entry) {
+		return false
+	} else {
+		filter.ids.Insert(entry.ID)
+		return true
+	}
+}
+
+type CountLimitFilter struct {
+	count uint
+	limit uint
+	next  EntryFilter
+}
+
+func FilterByMaxEntries(limit uint, next EntryFilter) *CountLimitFilter {
+	return &CountLimitFilter{
+		count: 0,
+		limit: limit,
+		next:  next,
+	}
+}
+
+func (filter *CountLimitFilter) ShouldAdd(entry *feeds.Entry) bool {
+	if filter.count >= filter.limit {
+		return false
+	} else if !filter.next.ShouldAdd(entry) {
+		return false
+	} else {
+		filter.count += 1
+		return true
+	}
+}
+
+type TitleFilter struct {
+	pattern *regexp.Regexp
+	next    EntryFilter
+}
+
+func FilterOutByTitle(pattern *regexp.Regexp, next EntryFilter) *TitleFilter {
+	return &TitleFilter{
+		pattern: pattern,
+		next:    next,
+	}
+}
+
+func (filter *TitleFilter) ShouldAdd(entry *feeds.Entry) bool {
+	return !filter.pattern.MatchString(entry.Title) && filter.next.ShouldAdd(entry)
+}
+
+type NoOlderThanFilter struct {
+	threshold *time.Time
+	next      EntryFilter
+}
+
+func FilterOlderThan(threshold *time.Time, next EntryFilter) *NoOlderThanFilter {
+	return &NoOlderThanFilter{
+		threshold: threshold,
+		next:      next,
+	}
+}
+
+func (filter *NoOlderThanFilter) ShouldAdd(entry *feeds.Entry) bool {
+	return !entry.Timestamp().Before(*filter.threshold) && filter.next.ShouldAdd(entry)
+}
