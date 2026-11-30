@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/beevik/etree"
-	"github.com/cbojar/feed-munger/configuration"
 	"github.com/cbojar/feed-munger/feeds"
 )
 
@@ -13,24 +12,7 @@ type Feed struct {
 	filters  EntryFilter
 }
 
-func NewFeed(options *configuration.Options, masthead *feeds.Masthead) *Feed {
-	var filters EntryFilter = &AlwaysEntryFilter{}
-	if options.DeduplicateByID() {
-		filters = FilterByUniqueIDs(filters)
-	}
-
-	if limit := options.Limit(); limit > 0 {
-		filters = FilterByMaxEntries(limit, filters)
-	}
-
-	if titleFilter := options.TitleFilter(); titleFilter != nil {
-		filters = FilterOutByTitle(titleFilter, filters)
-	}
-
-	if noOlderThan := options.NoOlderThan(); noOlderThan != nil {
-		filters = FilterOlderThan(noOlderThan, filters)
-	}
-
+func NewFeed(masthead *feeds.Masthead, filters EntryFilter) *Feed {
 	document := etree.NewDocument()
 	document.CreateProcInst("xml", `version="1.0" encoding="UTF-8"`)
 	root := document.CreateElement("feed")

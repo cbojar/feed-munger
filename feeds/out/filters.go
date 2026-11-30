@@ -4,12 +4,34 @@ import (
 	"regexp"
 	"time"
 
+	c "github.com/cbojar/feed-munger/configuration"
 	"github.com/cbojar/feed-munger/feeds"
 	"github.com/hashicorp/go-set"
 )
 
 type EntryFilter interface {
 	ShouldAdd(*feeds.Entry) bool
+}
+
+func FiltersFor(options *c.Options) EntryFilter {
+	var filters EntryFilter = &AlwaysEntryFilter{}
+	if options.DeduplicateByID() {
+		filters = FilterByUniqueIDs(filters)
+	}
+
+	if limit := options.Limit(); limit > 0 {
+		filters = FilterByMaxEntries(limit, filters)
+	}
+
+	if titleFilter := options.TitleFilter(); titleFilter != nil {
+		filters = FilterOutByTitle(titleFilter, filters)
+	}
+
+	if noOlderThan := options.NoOlderThan(); noOlderThan != nil {
+		filters = FilterOlderThan(noOlderThan, filters)
+	}
+
+	return filters
 }
 
 type AlwaysEntryFilter struct{}
