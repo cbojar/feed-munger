@@ -1,127 +1,141 @@
 package in
 
 import (
-	"strings"
 	"time"
 
 	"github.com/beevik/etree"
 	"github.com/cbojar/feed-munger/feeds"
+	x "github.com/cbojar/feed-munger/xmldocument"
 )
 
 const AtomNS = "http://www.w3.org/2005/Atom"
 const AtomNSS = "https://www.w3.org/2005/Atom"
 
 type AtomFormat struct {
-	document *etree.Document
+	document *x.Document
+}
+
+func NewAtomFormat(document *x.Document) *AtomFormat {
+	return &AtomFormat{document: document}
+}
+
+func (format *AtomFormat) root() *x.Element {
+	return format.document.Root()
 }
 
 func (format *AtomFormat) Namespaces() feeds.Namespaces {
 	namespaces := feeds.Namespaces{}
 
-	for _, attr := range format.document.Root().Attr {
-		if strings.HasPrefix(attr.FullKey(), "xmlns") {
-			namespaces = append(namespaces, feeds.NewNamespace(attr.FullKey(), attr.Value))
-		}
+	for attribute, value := range format.document.Namespaces() {
+		namespaces = append(namespaces, feeds.NewNamespace(attribute, value))
 	}
 
 	return namespaces
 }
 
 func (format *AtomFormat) ID() string {
-	return format.document.FindElement("/feed/id").NotNil().Text()
+	return format.root().ChildText("id")
 }
 
 func (format *AtomFormat) Title() string {
-	return format.document.FindElement("/feed/title").NotNil().Text()
+	return format.root().ChildText("title")
 }
 
 func (format *AtomFormat) Alternate() string {
-	return format.document.FindElement("/feed/link[@rel='alternate']").NotNil().SelectAttrValue("href", "")
+	return format.root().ChildrenNamed("link").
+		FilterOnAttribute("rel", "alternate").
+		First().Attribute("href")
 }
 
 func (format *AtomFormat) Self() string {
-	return format.document.FindElement("/feed/link[@rel='self']").NotNil().SelectAttrValue("href", "")
+	return format.root().ChildrenNamed("link").
+		FilterOnAttribute("rel", "self").
+		First().Attribute("href")
 }
 
 func (format *AtomFormat) Authors() []*feeds.Person {
-	authors := []*feeds.Person{}
-
-	for authorXML := range format.document.Root().SelectElementsSeq("author") {
-		author := &feeds.Person{
-			Name:       authorXML.SelectElement("name").NotNil().Text(),
-			URI:        authorXML.SelectElement("uri").NotNil().Text(),
-			Email:      authorXML.SelectElement("email").NotNil().Text(),
-			Extensions: extensionsToAtomUnder(authorXML),
-		}
-
-		authors = append(authors, author)
-	}
-
-	return authors
+	return format.persons(format.root().ChildrenNamed("author"))
 }
 
 func (format *AtomFormat) Contributors() []*feeds.Person {
-	contributors := []*feeds.Person{}
-
-	for contributorXML := range format.document.Root().SelectElementsSeq("contributor") {
-		contributor := &feeds.Person{
-			Name:       contributorXML.SelectElement("name").NotNil().Text(),
-			URI:        contributorXML.SelectElement("uri").NotNil().Text(),
-			Email:      contributorXML.SelectElement("email").NotNil().Text(),
-			Extensions: extensionsToAtomUnder(contributorXML),
-		}
-
-		contributors = append(contributors, contributor)
-	}
-
-	return contributors
+	return format.persons(format.root().ChildrenNamed("contributor"))
 }
 
 func (format *AtomFormat) Categories() []*feeds.Category {
-	categories := []*feeds.Category{}
-
-	for categoryXML := range format.document.Root().SelectElementsSeq("category") {
-		category := &feeds.Category{
-			Term:   categoryXML.SelectAttrValue("term", ""),
-			Scheme: categoryXML.SelectAttrValue("scheme", ""),
-			Label:  categoryXML.SelectAttrValue("label", ""),
-		}
-
-		categories = append(categories, category)
-	}
-
-	return categories
+	return format.categories(format.root().ChildrenNamed("category"))
 }
 
 func (format *AtomFormat) Copyright() string {
-	return format.document.Root().SelectElement("rights").NotNil().Text()
+	return format.root().ChildText("rights")
 }
 
 func (format *AtomFormat) Description() string {
-	return format.document.Root().SelectElement("subtitle").NotNil().Text()
+	return format.root().ChildText("subtitle")
 }
 
 func (format *AtomFormat) Image() string {
-	return format.document.Root().SelectElement("logo").NotNil().Text()
+	return format.root().ChildText("logo")
 }
 
 func (format *AtomFormat) Language() string {
-	return format.document.Root().SelectAttrValue("xml:lang", "")
+	return format.root().Attribute("xml:lang")
 }
 
 func (format *AtomFormat) Links() []*feeds.Link {
+	linksXML := format.root().ChildrenNamed("link").
+		FilterOutAttribute("rel", "").
+		FilterOutAttribute("rel", "alternate").
+		FilterOutAttribute("rel", "self")
+
+	return format.links(linksXML)
+}
+
+func (format *AtomFormat) Published() *time.Time {
+	return format.parseTime(format.root().ChildText("published"))
+}
+
+func (format *AtomFormat) Updated() *time.Time {
+	return format.parseTime(format.root().ChildText("updated"))
+}
+
+func (format *AtomFormat) Entries() []*feeds.Entry {
+	feedTitle := format.Title()
+	entries := []*feeds.Entry{}
+
+	for entryXML := range format.root().ChildrenNamed("entry") {
+		entries = append(entries, format.entry(entryXML, feedTitle))
+	}
+
+	return entries
+}
+
+func (format *AtomFormat) entry(entryXML *x.Element, feedTitle string) *feeds.Entry {
+	return &feeds.Entry{
+		ID:           entryXML.ChildText("id"),
+		Title:        entryXML.ChildText("title"),
+		Updated:      format.parseTime(entryXML.ChildText("updated")),
+		Published:    format.parseTime(entryXML.ChildText("published")),
+		Summary:      entryXML.ChildText("summary"),
+		Content:      entryXML.ChildText("content"),
+		Rights:       entryXML.ChildText("rights"),
+		Source:       feedTitle,
+		Links:        format.links(entryXML.ChildrenNamed("link")),
+		Authors:      format.persons(entryXML.ChildrenNamed("author")),
+		Contributors: format.persons(entryXML.ChildrenNamed("contributor")),
+		Categories:   format.categories(entryXML.ChildrenNamed("category")),
+		Extensions:   format.extensionsUnder(entryXML),
+	}
+}
+
+func (*AtomFormat) links(elements x.Children) []*feeds.Link {
 	links := []*feeds.Link{}
 
-	for linkXML := range format.document.Root().SelectElementsSeq("link") {
-		if rel := linkXML.SelectAttrValue("rel", ""); rel == "" || rel == "alternate" || rel == "self" {
-			continue
-		}
-
+	for linkXML := range elements {
 		link := &feeds.Link{
-			Relationship: linkXML.SelectAttrValue("rel", ""),
-			ContentType:  linkXML.SelectAttrValue("type", ""),
-			HrefLang:     linkXML.SelectAttrValue("hreflang", ""),
-			Href:         linkXML.SelectAttrValue("href", ""),
+			Relationship: linkXML.Attribute("rel"),
+			ContentType:  linkXML.Attribute("type"),
+			HrefLang:     linkXML.Attribute("hreflang"),
+			Href:         linkXML.Attribute("href"),
 		}
 
 		links = append(links, link)
@@ -130,100 +144,41 @@ func (format *AtomFormat) Links() []*feeds.Link {
 	return links
 }
 
-func (format *AtomFormat) Published() *time.Time {
-	return elementTimeAtom(format.document.Root(), "published")
-}
+func (format *AtomFormat) persons(elements x.Children) []*feeds.Person {
+	persons := []*feeds.Person{}
 
-func (format *AtomFormat) Updated() *time.Time {
-	return elementTimeAtom(format.document.Root(), "updated")
-}
-
-func (format *AtomFormat) Entries() []*feeds.Entry {
-	feedTitle := format.Title()
-	entriesXML := format.document.Root().SelectElementsSeq("entry")
-	entries := []*feeds.Entry{}
-
-	for entryXML := range entriesXML {
-		entries = append(entries, entryAtom(entryXML, feedTitle))
-	}
-
-	return entries
-}
-
-func entryAtom(entryXML *etree.Element, feedTitle string) *feeds.Entry {
-	links := []*feeds.Link{}
-	for linkXML := range entryXML.SelectElementsSeq("link") {
-		link := &feeds.Link{
-			Relationship: linkXML.SelectAttrValue("rel", ""),
-			ContentType:  linkXML.SelectAttrValue("type", ""),
-			HrefLang:     linkXML.SelectAttrValue("hreflang", ""),
-			Href:         linkXML.SelectAttrValue("href", ""),
+	for personXML := range elements {
+		person := &feeds.Person{
+			Name:       personXML.ChildText("name"),
+			URI:        personXML.ChildText("uri"),
+			Email:      personXML.ChildText("email"),
+			Extensions: format.extensionsUnder(personXML),
 		}
 
-		links = append(links, link)
+		persons = append(persons, person)
 	}
 
-	authors := []*feeds.Person{}
-	for authorXML := range entryXML.SelectElementsSeq("author") {
-		author := &feeds.Person{
-			Name:       elementText(authorXML, "name"),
-			URI:        elementText(authorXML, "uri"),
-			Email:      elementText(authorXML, "email"),
-			Extensions: extensionsToAtomUnder(authorXML),
-		}
+	return persons
+}
 
-		authors = append(authors, author)
-	}
-
-	contributors := []*feeds.Person{}
-	for contributorXML := range entryXML.SelectElementsSeq("contributor") {
-		contributor := &feeds.Person{
-			Name:       elementText(contributorXML, "name"),
-			URI:        elementText(contributorXML, "uri"),
-			Email:      elementText(contributorXML, "email"),
-			Extensions: extensionsToAtomUnder(contributorXML),
-		}
-
-		contributors = append(contributors, contributor)
-	}
-
+func (*AtomFormat) categories(elements x.Children) []*feeds.Category {
 	categories := []*feeds.Category{}
-	for categoryXML := range entryXML.SelectElementsSeq("category") {
+
+	for categoryXML := range elements {
 		category := &feeds.Category{
-			Term:   categoryXML.SelectAttrValue("term", ""),
-			Scheme: categoryXML.SelectAttrValue("scheme", ""),
-			Label:  categoryXML.SelectAttrValue("label", ""),
+			Term:   categoryXML.Attribute("term"),
+			Scheme: categoryXML.Attribute("scheme"),
+			Label:  categoryXML.Attribute("label"),
 		}
 
 		categories = append(categories, category)
 	}
 
-	extensions := []*etree.Element{}
-	for _, element := range extensionsToAtomUnder(entryXML) {
-		extensions = append(extensions, element)
-	}
-
-	entry := &feeds.Entry{
-		ID:           elementText(entryXML, "id"),
-		Title:        elementText(entryXML, "title"),
-		Updated:      elementTimeAtom(entryXML, "updated"),
-		Published:    elementTimeAtom(entryXML, "published"),
-		Summary:      elementText(entryXML, "summary"),
-		Content:      elementText(entryXML, "content"),
-		Rights:       elementText(entryXML, "rights"),
-		Source:       feedTitle,
-		Links:        links,
-		Authors:      authors,
-		Contributors: contributors,
-		Categories:   categories,
-		Extensions:   extensions,
-	}
-
-	return entry
+	return categories
 }
 
-func elementTimeAtom(xml *etree.Element, tag string) *time.Time {
-	if text := elementText(xml, tag); text == "" {
+func (*AtomFormat) parseTime(text string) *time.Time {
+	if text == "" {
 		return nil
 	} else if parsed, err := time.Parse(time.RFC3339, text); err != nil {
 		return nil
@@ -232,13 +187,11 @@ func elementTimeAtom(xml *etree.Element, tag string) *time.Time {
 	}
 }
 
-func extensionsToAtomUnder(xml *etree.Element) []*etree.Element {
+func (*AtomFormat) extensionsUnder(xml *x.Element) []*etree.Element {
 	elements := []*etree.Element{}
 
-	for element := range xml.ChildElementsSeq() {
-		if ns := element.NamespaceURI(); ns != AtomNS && ns != AtomNSS {
-			elements = append(elements, element)
-		}
+	for element := range xml.Children().ExcludeNamespaces(AtomNS, AtomNSS) {
+		elements = append(elements, element.Unwrap())
 	}
 
 	return elements

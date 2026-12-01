@@ -2,27 +2,31 @@ package in
 
 import (
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/beevik/etree"
 	"github.com/cbojar/feed-munger/feeds"
+	x "github.com/cbojar/feed-munger/xmldocument"
 )
 
 type RSSFormat struct {
-	document *etree.Document
+	document *x.Document
 }
 
-func (format *RSSFormat) channel() *etree.Element {
-	return format.document.Root().SelectElement("channel")
+func NewRSSFormat(document *x.Document) *RSSFormat {
+	return &RSSFormat{document: document}
+}
+
+func (format *RSSFormat) channel() *x.Element {
+	return format.document.Root().Child("channel")
 }
 
 func (format *RSSFormat) Namespaces() feeds.Namespaces {
 	namespaces := feeds.Namespaces{}
 
-	for _, attr := range format.document.Root().Attr {
-		if strings.HasPrefix(attr.FullKey(), "xmlns") && attr.Value != AtomNS {
-			namespaces = append(namespaces, feeds.NewNamespace(attr.FullKey(), attr.Value))
+	for attribute, value := range format.document.Namespaces() {
+		if value != AtomNS && value != AtomNSS {
+			namespaces = append(namespaces, feeds.NewNamespace(attribute, value))
 		}
 	}
 
@@ -30,65 +34,58 @@ func (format *RSSFormat) Namespaces() feeds.Namespaces {
 }
 
 func (format *RSSFormat) ID() string {
-	return format.channel().SelectElement("atom:id").NotNil().Text()
+	return format.channel().ChildText("atom:id")
 }
 
 func (format *RSSFormat) Title() string {
-	return format.channel().SelectElement("title").NotNil().Text()
+	return format.channel().ChildText("title")
 }
 
 func (format *RSSFormat) Alternate() string {
-	for linkXML := range format.channel().SelectElementsSeq("link") {
-		if linkXML.NamespaceURI() == "" {
-			return linkXML.Text()
-		}
-	}
-
-	return ""
+	return format.channel().ChildrenNamed("link").
+		IncludeNamespaces("").
+		First().Text()
 }
 
 func (format *RSSFormat) Self() string {
-	return format.channel().FindElement("./atom:link[@rel='self']").NotNil().SelectAttrValue("href", "")
+	return format.channel().ChildrenNamed("atom:link").
+		FilterOnAttribute("rel", "self").
+		First().Attribute("href")
 }
 
 func (format *RSSFormat) Authors() []*feeds.Person {
 	authors := []*feeds.Person{}
 
-	if editorXML := format.channel().SelectElement("managingEditor"); editorXML != nil {
-		pattern := regexp.MustCompile(`^(.*@.*)\s+\((.*)\)\s*$`)
-		if matches := pattern.FindStringSubmatch(editorXML.Text()); matches != nil {
-			editor := &feeds.Person{
-				Name:       matches[2],
-				URI:        "",
-				Email:      matches[1],
-				Extensions: []*etree.Element{},
-			}
-
-			authors = append(authors, editor)
-		} else {
-			editor := &feeds.Person{
-				Name:       "",
-				URI:        "",
-				Email:      editorXML.Text(),
-				Extensions: []*etree.Element{},
-			}
-
-			authors = append(authors, editor)
-		}
+	if editor := format.editor(format.channel().ChildOrNil("managingEditor")); editor != nil {
+		authors = append(authors, editor)
 	}
 
-	for authorXML := range format.channel().SelectElementsSeq("atom:author") {
-		author := &feeds.Person{
-			Name:       authorXML.SelectElement("name").NotNil().Text(),
-			URI:        authorXML.SelectElement("uri").NotNil().Text(),
-			Email:      authorXML.SelectElement("email").NotNil().Text(),
-			Extensions: extensionsToRSSUnder(authorXML),
-		}
-
-		authors = append(authors, author)
-	}
+	authors = append(authors, format.atomPersons(format.channel().ChildrenNamed("atom:author"))...)
 
 	return authors
+}
+
+func (format *RSSFormat) editor(editorXML *x.Element) *feeds.Person {
+	if editorXML == nil {
+		return nil
+	}
+
+	pattern := regexp.MustCompile(`^(.*@.*)\s+\((.*)\)\s*$`)
+	if matches := pattern.FindStringSubmatch(editorXML.Text()); matches != nil {
+		return &feeds.Person{
+			Name:       matches[2],
+			URI:        "",
+			Email:      matches[1],
+			Extensions: []*etree.Element{},
+		}
+	} else {
+		return &feeds.Person{
+			Name:       "",
+			URI:        "",
+			Email:      editorXML.Text(),
+			Extensions: []*etree.Element{},
+		}
+	}
 }
 
 func (format *RSSFormat) Contributors() []*feeds.Person {
@@ -97,82 +94,52 @@ func (format *RSSFormat) Contributors() []*feeds.Person {
 }
 
 func (format *RSSFormat) Categories() []*feeds.Category {
-	categories := []*feeds.Category{}
-
-	for categoryXML := range format.channel().SelectElementsSeq("category") {
-		category := &feeds.Category{
-			Term:   categoryXML.Text(),
-			Scheme: categoryXML.SelectAttrValue("domain", ""),
-			Label:  "",
-		}
-
-		categories = append(categories, category)
-	}
-
-	return categories
+	return format.categories(format.channel().ChildrenNamed("category"))
 }
 
 func (format *RSSFormat) Copyright() string {
-	return format.channel().SelectElement("copyright").NotNil().Text()
+	return format.channel().ChildText("copyright")
 }
 
 func (format *RSSFormat) Description() string {
-	return format.channel().SelectElement("description").NotNil().Text()
+	return format.channel().ChildText("description")
 }
 
 func (format *RSSFormat) Image() string {
-	return format.channel().SelectElement("image").NotNil().Text()
+	return format.channel().ChildText("image")
 }
 
 func (format *RSSFormat) Language() string {
-	return format.channel().SelectElement("language").NotNil().Text()
+	return format.channel().ChildText("language")
 }
 
 func (format *RSSFormat) Links() []*feeds.Link {
-	links := []*feeds.Link{}
-
-	for linkXML := range format.channel().SelectElementsSeq("atom:link") {
-		if rel := linkXML.SelectAttrValue("rel", ""); rel == "" || rel == "alternative" || rel == "self" {
-			continue
-		}
-
-		link := &feeds.Link{
-			Relationship: linkXML.SelectAttrValue("rel", ""),
-			ContentType:  linkXML.SelectAttrValue("type", ""),
-			HrefLang:     linkXML.SelectAttrValue("hreflang", ""),
-			Href:         linkXML.SelectAttrValue("href", ""),
-		}
-
-		links = append(links, link)
-	}
-
-	return links
+	return format.atomLinks(format.channel().ChildrenNamed("atom:link"))
 }
 
 func (format *RSSFormat) Published() *time.Time {
-	return elementTimeRSS(format.channel(), "pubDate")
+	return format.parseTime(format.channel().ChildText("pubDate"))
 }
 
 func (format *RSSFormat) Updated() *time.Time {
-	return elementTimeRSS(format.channel(), "lastBuildDate")
+	return format.parseTime(format.channel().ChildText("lastBuildDate"))
 }
 
 func (format *RSSFormat) Entries() []*feeds.Entry {
 	feedTitle := format.Title()
-	entriesXML := format.channel().SelectElementsSeq("item")
 	entries := []*feeds.Entry{}
 
-	for entryXML := range entriesXML {
-		entries = append(entries, entryRSS(entryXML, feedTitle))
+	for entryXML := range format.channel().ChildrenNamed("item") {
+		entries = append(entries, format.entry(entryXML, feedTitle))
 	}
 
 	return entries
 }
 
-func entryRSS(entryXML *etree.Element, feedTitle string) *feeds.Entry {
+func (format *RSSFormat) entry(entryXML *x.Element, feedTitle string) *feeds.Entry {
 	links := []*feeds.Link{}
 	// TODO: enclosures
-	if linkXML := entryXML.SelectElement("link"); linkXML != nil {
+	if linkXML := entryXML.ChildOrNil("link"); linkXML != nil {
 		link := &feeds.Link{
 			Relationship: "alternate",
 			ContentType:  "text/html",
@@ -182,66 +149,77 @@ func entryRSS(entryXML *etree.Element, feedTitle string) *feeds.Entry {
 		links = append(links, link)
 	}
 
-	for linkXML := range entryXML.SelectElementsSeq("atom:link") {
+	links = append(links, format.atomLinks(entryXML.ChildrenNamed("atom:link"))...)
+
+	return &feeds.Entry{
+		ID:           entryXML.ChildText("guid"),
+		Title:        entryXML.ChildText("title"),
+		Updated:      nil,
+		Published:    format.parseTime(entryXML.ChildText("pubDate")),
+		Summary:      entryXML.ChildText("description"),
+		Content:      "", //TODO
+		Rights:       entryXML.ChildText("copyright"),
+		Source:       feedTitle,
+		Links:        links,
+		Authors:      format.atomPersons(entryXML.ChildrenNamed("atom:author")),
+		Contributors: []*feeds.Person{},
+		Categories:   format.categories(entryXML.ChildrenNamed("category")),
+		Extensions:   format.extensionsToRSSUnder(entryXML),
+	}
+}
+
+func (*RSSFormat) atomLinks(elements x.Children) []*feeds.Link {
+	links := []*feeds.Link{}
+
+	for linkXML := range elements {
 		link := &feeds.Link{
-			Relationship: linkXML.SelectAttrValue("rel", ""),
-			ContentType:  linkXML.SelectAttrValue("type", ""),
-			HrefLang:     linkXML.SelectAttrValue("hreflang", ""),
-			Href:         linkXML.SelectAttrValue("href", ""),
+			Relationship: linkXML.Attribute("rel"),
+			ContentType:  linkXML.Attribute("type"),
+			HrefLang:     linkXML.Attribute("hreflang"),
+			Href:         linkXML.Attribute("href"),
 		}
 
 		links = append(links, link)
 	}
 
-	authors := []*feeds.Person{}
-	for authorXML := range entryXML.SelectElementsSeq("atom:author") {
-		author := &feeds.Person{
-			Name:       elementText(authorXML, "name"),
-			URI:        elementText(authorXML, "uri"),
-			Email:      elementText(authorXML, "email"),
-			Extensions: extensionsToAtomUnder(authorXML),
+	return links
+}
+
+func (format *RSSFormat) atomPersons(elements x.Children) []*feeds.Person {
+	persons := []*feeds.Person{}
+
+	for personXML := range elements {
+		person := &feeds.Person{
+			Name:       personXML.ChildText("name"),
+			URI:        personXML.ChildText("uri"),
+			Email:      personXML.ChildText("email"),
+			Extensions: format.extensionsToAtomUnder(personXML),
 		}
 
-		authors = append(authors, author)
+		persons = append(persons, person)
 	}
 
+	return persons
+}
+
+func (*RSSFormat) categories(elements x.Children) []*feeds.Category {
 	categories := []*feeds.Category{}
-	for categoryXML := range entryXML.SelectElementsSeq("category") {
+
+	for categoryXML := range elements {
 		category := &feeds.Category{
 			Term:   categoryXML.Text(),
-			Scheme: categoryXML.SelectAttrValue("domain", ""),
+			Scheme: categoryXML.Attribute("domain"),
 			Label:  "",
 		}
 
 		categories = append(categories, category)
 	}
 
-	extensions := []*etree.Element{}
-	for _, element := range extensionsToRSSUnder(entryXML) {
-		extensions = append(extensions, element)
-	}
-
-	entry := &feeds.Entry{
-		ID:           elementText(entryXML, "guid"),
-		Title:        elementText(entryXML, "title"),
-		Updated:      nil,
-		Published:    elementTimeRSS(entryXML, "pubDate"),
-		Summary:      elementText(entryXML, "description"),
-		Content:      "", //TODO
-		Rights:       elementText(entryXML, "rights"),
-		Source:       feedTitle,
-		Links:        links,
-		Authors:      authors,
-		Contributors: []*feeds.Person{},
-		Categories:   categories,
-		Extensions:   extensions,
-	}
-
-	return entry
+	return categories
 }
 
-func elementTimeRSS(xml *etree.Element, tag string) *time.Time {
-	if text := elementText(xml, tag); text == "" {
+func (*RSSFormat) parseTime(text string) *time.Time {
+	if text == "" {
 		return nil
 	} else if parsed, err := time.Parse(time.RFC822, text); err == nil {
 		return &parsed
@@ -266,17 +244,23 @@ func elementTimeRSS(xml *etree.Element, tag string) *time.Time {
 	}
 }
 
-func extensionsToRSSUnder(xml *etree.Element) []*etree.Element {
+func (*RSSFormat) extensionsToRSSUnder(xml *x.Element) []*etree.Element {
 	elements := []*etree.Element{}
 
-	for element := range xml.ChildElementsSeq() {
-		if ns := element.NamespaceURI(); ns == "" {
-			continue
-		} else if ns == AtomNS && (element.Tag == "id" || element.Tag == "author" || element.Tag == "link") {
-			continue
-		} else {
-			elements = append(elements, element)
+	for element := range xml.Children().ExcludeNamespaces("") {
+		if !(element.IsNamespace(AtomNS) && element.IsNamedAny("id", "author", "link")) {
+			elements = append(elements, element.Unwrap())
 		}
+	}
+
+	return elements
+}
+
+func (*RSSFormat) extensionsToAtomUnder(xml *x.Element) []*etree.Element {
+	elements := []*etree.Element{}
+
+	for element := range xml.Children().ExcludeNamespaces(AtomNS, AtomNSS) {
+		elements = append(elements, element.Unwrap())
 	}
 
 	return elements

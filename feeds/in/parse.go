@@ -1,9 +1,10 @@
 package in
 
 import (
+	"fmt"
 	"io"
 
-	"github.com/beevik/etree"
+	x "github.com/cbojar/feed-munger/xmldocument"
 )
 
 func ParseAll(datas []io.ReadCloser) (*Feeds, error) {
@@ -21,14 +22,13 @@ func ParseAll(datas []io.ReadCloser) (*Feeds, error) {
 }
 
 func parse(data io.ReadCloser) (*Feed, error) {
-	document := etree.NewDocument()
-	if _, err := document.ReadFrom(data); err != nil {
+	if document, err := x.DocumentFrom(data); err != nil {
 		return nil, err
-	} else if document.Root().Tag == "rss" {
-		return NewFeed(&RSSFormat{document: document}), nil
-	} else if document.Root().Tag == "feed" {
-		return NewFeed(&AtomFormat{document: document}), nil
+	} else if root := document.Root(); root.IsNamed("rss") {
+		return NewFeed(NewRSSFormat(document)), nil
+	} else if root.IsNamed("feed") {
+		return NewFeed(NewAtomFormat(document)), nil
 	} else {
-		panic("Unknown feed type")
+		return nil, fmt.Errorf("Unknown feed type: %s", root.Name())
 	}
 }
