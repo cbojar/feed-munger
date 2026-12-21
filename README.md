@@ -14,7 +14,8 @@ get started with.
 - [X] Set feed ID, name, and alternate URL from flags
 - [X] Ingest and merge multiple atom feeds and output atom feed
 - [X] Sort data by updated/published date
-- [ ] Sort ascending or descending
+- [ ] Sort ascending or descending before filtering
+- [ ] Sort ascending or descending after filtering
 - [X] Dedupe items with the same ID
 - [ ] Clean data (ex: trim whitespace in elements)
 - [X] Limit number of items in output feed
@@ -23,7 +24,7 @@ get started with.
 - [X] Ingest and merge multiple rss and atom feeds and output atom feed
 - [ ] Output rss feed (make format selectable)
 - [ ] Apply transformation to fields
-- [ ] Sort by arbitrary field
+- [ ] Sort by more fields
 - [X] Filter by date
 - [X] Filter title by pattern
-- [ ] Filter by arbitrary field
+- [ ] Filter by more fields
