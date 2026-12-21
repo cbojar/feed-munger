@@ -41,10 +41,10 @@ func check(err error, message string) {
 	}
 }
 
-func processFiles(options *c.Options, documents *in.Feeds) (*out.Feed, error) {
+func processFiles(options *c.Options, documents *in.Feeds) (out.Feed, error) {
 	masthead := feeds.MastheadFrom(options).FillInWith(documents.Masthead())
 	filters := out.FiltersFor(options)
-	processed := out.NewFeed(masthead, filters)
+	processed := out.NewAtomFeed(masthead, filters)
 	processed.AddAllNamespaces(documents.Namespaces())
 	processed.AddAllEntries(documents.Entries())
 
