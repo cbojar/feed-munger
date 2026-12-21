@@ -27,7 +27,9 @@ func (format *AtomFormat) Namespaces() feeds.Namespaces {
 	namespaces := feeds.Namespaces{}
 
 	for attribute, value := range format.document.Namespaces() {
-		namespaces = append(namespaces, feeds.NewNamespace(attribute, value))
+		if value != AtomNS && value != AtomNSS {
+			namespaces = append(namespaces, feeds.NewNamespace(attribute, value))
+		}
 	}
 
 	return namespaces
