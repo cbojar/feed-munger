@@ -6,7 +6,7 @@ import (
 
 	"github.com/beevik/etree"
 	"github.com/cbojar/feed-munger/feeds"
-	x "github.com/cbojar/feed-munger/xmldocument"
+	x "github.com/cbojar/feed-munger/xmldocument/read"
 )
 
 type RSSFormat struct {

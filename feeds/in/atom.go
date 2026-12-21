@@ -5,7 +5,7 @@ import (
 
 	"github.com/beevik/etree"
 	"github.com/cbojar/feed-munger/feeds"
-	x "github.com/cbojar/feed-munger/xmldocument"
+	x "github.com/cbojar/feed-munger/xmldocument/read"
 )
 
 const AtomNS = "http://www.w3.org/2005/Atom"

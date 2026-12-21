@@ -3,122 +3,76 @@ package out
 import (
 	"time"
 
-	"github.com/beevik/etree"
 	"github.com/cbojar/feed-munger/feeds"
+	x "github.com/cbojar/feed-munger/xmldocument/write"
 )
 
 type AtomFeed struct {
-	document *etree.Document
+	document *x.Document
 	filters  EntryFilter
 }
 
 func NewAtomFeed(masthead *feeds.Masthead, filters EntryFilter) *AtomFeed {
-	document := etree.NewDocument()
-	document.CreateProcInst("xml", `version="1.0" encoding="UTF-8"`)
-	root := document.CreateElement("feed")
-	root.CreateAttr("xmlns", "http://www.w3.org/2005/Atom")
+	var document *x.Document = x.NewDocument("feed")
+	var root *x.Element = document.Root().AddAttributes(x.Attributes{
+		"xmlns":    "http://www.w3.org/2005/Atom",
+		"xml:lang": masthead.Language,
+	})
 
-	if masthead.Language != "" {
-		root.CreateAttr("xml:lang", masthead.Language)
-	}
-
-	if masthead.ID != "" {
-		root.CreateElement("id").SetText(masthead.ID)
-	}
-
-	if masthead.Title != "" {
-		root.CreateElement("title").SetText(masthead.Title)
-	}
+	root.CreateTextElementIfValue("id", masthead.ID)
+	root.CreateTextElementIfValue("title", masthead.Title)
 
 	if masthead.Alternate != "" {
-		alternate := root.CreateElement("link")
-		alternate.CreateAttr("rel", "alternate")
-		alternate.CreateAttr("type", "text/html")
-		alternate.CreateAttr("href", masthead.Alternate)
+		root.CreateElement("link").AddAttributes(x.Attributes{
+			"rel":  "alternate",
+			"type": "text/html",
+			"href": masthead.Alternate,
+		})
 	}
 
 	if masthead.Self != "" {
-		self := root.CreateElement("link")
-		self.CreateAttr("rel", "self")
-		self.CreateAttr("type", "application/atom+xml")
-		self.CreateAttr("href", masthead.Self)
+		root.CreateElement("link").AddAttributes(x.Attributes{
+			"rel":  "self",
+			"type": "application/atom+xml",
+			"href": masthead.Self,
+		})
 	}
 
 	for _, link := range masthead.Links {
-		linkXML := root.CreateElement("link")
-
-		if link.Relationship != "" {
-			linkXML.CreateAttr("rel", link.Relationship)
-		} else {
-			linkXML.CreateAttr("rel", "alternate")
-		}
-
-		if link.ContentType != "" {
-			linkXML.CreateAttr("type", link.ContentType)
-		}
-
-		if link.HrefLang != "" {
-			linkXML.CreateAttr("hreflang", link.HrefLang)
-		}
-
-		if link.Href != "" {
-			linkXML.CreateAttr("href", link.Href)
-		}
+		root.CreateElement("link").
+			AddAttributeOrDefault("rel", link.Relationship, "alternate").
+			AddAttributes(x.Attributes{
+				"type":     link.ContentType,
+				"hreflang": link.HrefLang,
+				"href":     link.Href,
+			})
 	}
 
 	for _, author := range masthead.Authors {
-		authorXML := root.CreateElement("author")
-		if author.Name != "" {
-			authorXML.CreateElement("name").SetText(author.Name)
-		}
-
-		if author.URI != "" {
-			authorXML.CreateElement("uri").SetText(author.URI)
-		}
-
-		if author.Email != "" {
-			authorXML.CreateElement("email").SetText(author.Email)
-		}
-
-		for _, element := range author.Extensions {
-			authorXML.AddChild(element)
-		}
+		var authorXML *x.Element = root.CreateElement("author")
+		authorXML.CreateTextElementIfValue("name", author.Name)
+		authorXML.CreateTextElementIfValue("uri", author.URI)
+		authorXML.CreateTextElementIfValue("email", author.Email)
+		authorXML.AddChildren(author.Extensions)
 	}
 
 	for _, contributor := range masthead.Contributors {
-		contributorXML := root.CreateElement("contributor")
-		if contributor.Name != "" {
-			contributorXML.CreateElement("name").SetText(contributor.Name)
-		}
-
-		if contributor.URI != "" {
-			contributorXML.CreateElement("uri").SetText(contributor.URI)
-		}
-
-		if contributor.Email != "" {
-			contributorXML.CreateElement("email").SetText(contributor.Email)
-		}
-
-		for _, element := range contributor.Extensions {
-			contributorXML.AddChild(element)
-		}
+		var contributorXML *x.Element = root.CreateElement("contributor")
+		contributorXML.CreateTextElementIfValue("name", contributor.Name)
+		contributorXML.CreateTextElementIfValue("uri", contributor.URI)
+		contributorXML.CreateTextElementIfValue("email", contributor.Email)
+		contributorXML.AddChildren(contributor.Extensions)
 	}
 
 	for _, category := range masthead.Categories {
-		categoryXML := root.CreateElement("category")
-
-		categoryXML.CreateAttr("term", category.Term)
-
-		if category.Scheme != "" {
-			categoryXML.CreateAttr("scheme", category.Scheme)
-		}
-
-		if category.Label != "" {
-			categoryXML.CreateAttr("label", category.Label)
-		}
+		root.CreateElement("category").
+			AddAttribute("term", category.Term).
+			AddAttributeIfValue("scheme", category.Scheme).
+			AddAttributeIfValue("label", category.Label)
 	}
 
-	root.CreateElement("updated").SetText(time.Now().Format(time.RFC3339))
+	var now time.Time = time.Now()
+	root.CreateDateElement("updated", time.RFC3339, &now)
 
 	return &AtomFeed{document: document, filters: filters}
 }
@@ -130,7 +84,7 @@ func (feed *AtomFeed) AddAllNamespaces(namespaces feeds.Namespaces) {
 }
 
 func (feed *AtomFeed) AddNamespace(namespace *feeds.Namespace) {
-	feed.document.Root().CreateAttr(namespace.Key(), namespace.Value())
+	feed.document.Root().AddAttribute(namespace.Key(), namespace.Value())
 }
 
 func (feed *AtomFeed) AddAllEntries(entries []*feeds.Entry) {
@@ -144,116 +98,57 @@ func (feed *AtomFeed) AddEntry(entry *feeds.Entry) {
 		return
 	}
 
-	entryXML := feed.document.Root().CreateElement("entry")
-	entryXML.CreateElement("id").SetText(entry.ID)
-	entryXML.CreateElement("title").SetText(entry.Title)
+	var entryXML *x.Element = feed.document.Root().CreateElement("entry")
+	entryXML.CreateTextElement("id", entry.ID)
+	entryXML.CreateTextElement("title", entry.Title)
 
-	if entry.Updated != nil {
-		entryXML.CreateElement("updated").SetText(entry.Updated.Format(time.RFC3339))
-	} else if entry.Published != nil {
-		entryXML.CreateElement("updated").SetText(entry.Published.Format(time.RFC3339))
-	}
-
-	if entry.Published != nil {
-		entryXML.CreateElement("published").SetText(entry.Published.Format(time.RFC3339))
-	}
+	entryXML.CreateDateElementFromFirstValue("updated", time.RFC3339, entry.Updated, entry.Published)
+	entryXML.CreateDateElementIfValue("published", time.RFC3339, entry.Published)
 
 	for _, link := range entry.Links {
-		linkXML := entryXML.CreateElement("link")
-
-		if link.Relationship != "" {
-			linkXML.CreateAttr("rel", link.Relationship)
-		} else {
-			linkXML.CreateAttr("rel", "alternate")
-		}
-
-		if link.ContentType != "" {
-			linkXML.CreateAttr("type", link.ContentType)
-		}
-
-		if link.HrefLang != "" {
-			linkXML.CreateAttr("hreflang", link.HrefLang)
-		}
-
-		if link.Href != "" {
-			linkXML.CreateAttr("href", link.Href)
-		}
+		entryXML.CreateElement("link").
+			AddAttributeOrDefault("rel", link.Relationship, "alternate").
+			AddAttributes(x.Attributes{
+				"type":     link.ContentType,
+				"hreflang": link.HrefLang,
+				"href":     link.Href,
+			})
 	}
 
 	for _, author := range entry.Authors {
-		authorXML := entryXML.CreateElement("author")
-		if author.Name != "" {
-			authorXML.CreateElement("name").SetText(author.Name)
-		}
-
-		if author.URI != "" {
-			authorXML.CreateElement("uri").SetText(author.URI)
-		}
-
-		if author.Email != "" {
-			authorXML.CreateElement("email").SetText(author.Email)
-		}
-
-		for _, element := range author.Extensions {
-			authorXML.AddChild(element)
-		}
+		var authorXML *x.Element = entryXML.CreateElement("author")
+		authorXML.CreateTextElementIfValue("name", author.Name)
+		authorXML.CreateTextElementIfValue("uri", author.URI)
+		authorXML.CreateTextElementIfValue("email", author.Email)
+		authorXML.AddChildren(author.Extensions)
 	}
 
 	for _, contributor := range entry.Contributors {
-		contributorXML := entryXML.CreateElement("contributor")
-		if contributor.Name != "" {
-			contributorXML.CreateElement("name").SetText(contributor.Name)
-		}
-
-		if contributor.URI != "" {
-			contributorXML.CreateElement("uri").SetText(contributor.URI)
-		}
-
-		if contributor.Email != "" {
-			contributorXML.CreateElement("email").SetText(contributor.Email)
-		}
-
-		for _, element := range contributor.Extensions {
-			contributorXML.AddChild(element)
-		}
+		var contributorXML *x.Element = entryXML.CreateElement("contributor")
+		contributorXML.CreateTextElementIfValue("name", contributor.Name)
+		contributorXML.CreateTextElementIfValue("uri", contributor.URI)
+		contributorXML.CreateTextElementIfValue("email", contributor.Email)
+		contributorXML.AddChildren(contributor.Extensions)
 	}
 
-	if entry.Summary != "" {
-		entryXML.CreateElement("summary").SetText(entry.Summary)
-	}
-
-	if entry.Content != "" {
-		entryXML.CreateElement("content").SetText(entry.Content)
-	}
-
-	if entry.Rights != "" {
-		entryXML.CreateElement("rights").SetText(entry.Rights)
-	}
+	entryXML.CreateTextElementIfValue("summary", entry.Summary)
+	entryXML.CreateTextElementIfValue("content", entry.Content)
+	entryXML.CreateTextElementIfValue("rights", entry.Rights)
 
 	if entry.Source != "" {
-		entryXML.CreateElement("source").CreateElement("title").SetText(entry.Source)
+		entryXML.CreateElement("source").CreateTextElement("title", entry.Source)
 	}
 
 	for _, category := range entry.Categories {
-		categoryXML := entryXML.CreateElement("category")
-
-		categoryXML.CreateAttr("term", category.Term)
-
-		if category.Scheme != "" {
-			categoryXML.CreateAttr("scheme", category.Scheme)
-		}
-
-		if category.Label != "" {
-			categoryXML.CreateAttr("label", category.Label)
-		}
+		entryXML.CreateElement("category").
+			AddAttribute("term", category.Term).
+			AddAttributeIfValue("scheme", category.Scheme).
+			AddAttributeIfValue("label", category.Label)
 	}
 
-	for _, element := range entry.Extensions {
-		entryXML.AddChild(element)
-	}
+	entryXML.AddChildren(entry.Extensions)
 }
 
 func (feed *AtomFeed) Bytes() ([]byte, error) {
-	feed.document.IndentTabs()
-	return feed.document.WriteToBytes()
+	return feed.document.Bytes()
 }

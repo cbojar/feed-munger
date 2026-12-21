@@ -1,4 +1,4 @@
-package xmldocument
+package read
 
 import (
 	"slices"

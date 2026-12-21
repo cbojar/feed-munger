@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	x "github.com/cbojar/feed-munger/xmldocument"
+	x "github.com/cbojar/feed-munger/xmldocument/read"
 )
 
 func ParseAll(datas []io.ReadCloser) (*Feeds, error) {
