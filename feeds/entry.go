@@ -22,6 +22,16 @@ type Entry struct {
 	Extensions   []*etree.Element
 }
 
+func (entry *Entry) ArticleLink() *Link {
+	for _, link := range entry.Links {
+		if link.Relationship == "alternate" && link.ContentType == "text/html" {
+			return link
+		}
+	}
+
+	return nil
+}
+
 func (entry *Entry) TimestampFormatted(format string) string {
 	if entry.Updated != nil {
 		return entry.Updated.Format(format)

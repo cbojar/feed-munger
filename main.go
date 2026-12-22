@@ -44,7 +44,12 @@ func check(err error, message string) {
 func processFiles(options *c.Options, documents *in.Feeds) (out.Feed, error) {
 	masthead := feeds.MastheadFrom(options).FillInWith(documents.Masthead())
 	filters := out.FiltersFor(options)
-	processed := out.NewAtomFeed(filters)
+
+	processed, err := out.NewFeed(options.OutputFormat(), filters)
+	if err != nil {
+		return nil, err
+	}
+
 	processed.BuildMasthead(masthead)
 	processed.AddEntries(documents.Entries())
 

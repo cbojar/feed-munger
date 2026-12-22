@@ -22,7 +22,7 @@ get started with.
 - [X] Ingest rss feed and output atom feed
 - [X] Ingest and merge multiple rss feeds and output atom feed
 - [X] Ingest and merge multiple rss and atom feeds and output atom feed
-- [ ] Output rss feed (make format selectable)
+- [X] Output rss feed (make format selectable)
 - [ ] Apply transformation to fields
 - [ ] Sort by more fields
 - [X] Filter by date

@@ -12,6 +12,7 @@ import (
 type Options struct {
 	inputs          []string
 	output          string
+	outputFormat    string
 	id              string
 	name            string
 	alternate       string
@@ -25,6 +26,7 @@ type Options struct {
 func Read(args []string) (*Options, error) {
 	flags := flag.NewFlagSet("", flag.ContinueOnError)
 	output := flags.String("output", "-", "The destination to write the output feed to, or - for stdout")
+	outputFormat := flags.String("output-format", "atom", "The format to write out the output feed in")
 	id := flags.String("id", "", "The ID for the processed feed, or use the current ID of the feed if blank")
 	name := flags.String("name", "", "The name for the processed feed, or use the current name of the feed if blank")
 	alternate := flags.String("alternate", "", "The URL for the alternate representation of this feed, or use the current if left blank")
@@ -60,6 +62,7 @@ func Read(args []string) (*Options, error) {
 	return &Options{
 		inputs:          inputs,
 		output:          *output,
+		outputFormat:    strings.ToLower(*outputFormat),
 		id:              *id,
 		name:            *name,
 		alternate:       *alternate,
@@ -77,6 +80,10 @@ func (options *Options) Inputs() []string {
 
 func (options *Options) Output() string {
 	return options.output
+}
+
+func (options *Options) OutputFormat() string {
+	return options.outputFormat
 }
 
 func (options *Options) ID() string {
@@ -113,8 +120,9 @@ func (options *Options) NoOlderThan() *time.Time {
 
 func (options *Options) String() string {
 	return fmt.Sprintf(
-		"Configuration{output: %s, id: %s, name: %s, alternate: %s, self: %s, deduplicate by id: %t, limit: %d, title filter: %s, no older than: %s, inputs: %s}",
+		"Configuration{output: %s, output format: %s, id: %s, name: %s, alternate: %s, self: %s, deduplicate by id: %t, limit: %d, title filter: %s, no older than: %s, inputs: %s}",
 		options.output,
+		options.outputFormat,
 		options.id,
 		options.name,
 		options.alternate,
