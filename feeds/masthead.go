@@ -1,12 +1,14 @@
 package feeds
 
 import (
+	"slices"
 	"time"
 
 	c "github.com/cbojar/feed-munger/configuration"
 )
 
 type Masthead struct {
+	Namespaces   []*Namespace
 	ID           string
 	Title        string
 	Alternate    string
@@ -36,12 +38,39 @@ func MastheadFrom(options *c.Options) *Masthead {
 	}
 }
 
+func (id *Masthead) AlternateLink() *Link {
+	if id.Alternate == "" {
+		return nil
+	} else {
+		return &Link{Relationship: "alternate", Href: id.Alternate}
+	}
+}
+
+func (id *Masthead) SelfLink() *Link {
+	if id.Self == "" {
+		return nil
+	} else {
+		return &Link{Relationship: "self", Href: id.Self}
+	}
+}
+
+func (id *Masthead) TimestampFormatted(format string) string {
+	if id.Updated != nil {
+		return id.Updated.Format(format)
+	} else if id.Published != nil {
+		return id.Published.Format(format)
+	} else {
+		return ""
+	}
+}
+
 func (id *Masthead) FillInWith(other *Masthead) *Masthead {
 	if other == nil {
 		return id
 	}
 
 	return &Masthead{
+		Namespaces:   mergeNamespaces(id.Namespaces, other.Namespaces),
 		ID:           fillStringValue(id.ID, other.ID),
 		Title:        fillStringValue(id.Title, other.Title),
 		Alternate:    fillStringValue(id.Alternate, other.Alternate),
@@ -57,6 +86,10 @@ func (id *Masthead) FillInWith(other *Masthead) *Masthead {
 		Published:    fillTimeValue(id.Published, other.Published),
 		Updated:      fillTimeValue(id.Updated, other.Updated),
 	}
+}
+
+func mergeNamespaces(this []*Namespace, other []*Namespace) []*Namespace {
+	return slices.Concat(this, other)
 }
 
 func fillStringValue(this string, other string) string {

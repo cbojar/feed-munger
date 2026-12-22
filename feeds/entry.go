@@ -22,6 +22,32 @@ type Entry struct {
 	Extensions   []*etree.Element
 }
 
+func (entry *Entry) TimestampFormatted(format string) string {
+	if entry.Updated != nil {
+		return entry.Updated.Format(format)
+	} else if entry.Published != nil {
+		return entry.Published.Format(format)
+	} else {
+		return ""
+	}
+}
+
+func (entry *Entry) UpdatedFormatted(format string) string {
+	if entry.Updated != nil {
+		return entry.Updated.Format(format)
+	} else {
+		return ""
+	}
+}
+
+func (entry *Entry) PublishedFormatted(format string) string {
+	if entry.Published != nil {
+		return entry.Published.Format(format)
+	} else {
+		return ""
+	}
+}
+
 func (entry *Entry) Timestamp() *time.Time {
 	if entry.Updated != nil {
 		return entry.Updated

@@ -18,6 +18,7 @@ func (in *Feeds) Masthead() *feeds.Masthead {
 	first := in.feeds[0]
 
 	return &feeds.Masthead{
+		Namespaces:  in.Namespaces(),
 		ID:          first.ID,
 		Title:       first.Title,
 		Alternate:   first.Alternate,
