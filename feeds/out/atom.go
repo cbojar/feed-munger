@@ -102,6 +102,7 @@ func (*AtomFormat) addLink(parent *x.Element, link *feeds.Link) {
 		"type":     link.ContentType,
 		"hreflang": link.HrefLang,
 		"href":     link.Href,
+		"length":   link.Length,
 	})
 }
 

@@ -138,6 +138,7 @@ func (*AtomFormat) links(elements x.Children) []*feeds.Link {
 			ContentType:  linkXML.Attribute("type"),
 			HrefLang:     linkXML.Attribute("hreflang"),
 			Href:         linkXML.Attribute("href"),
+			Length:       linkXML.Attribute("length"),
 		}
 
 		links = append(links, link)

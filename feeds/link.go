@@ -5,4 +5,5 @@ type Link struct {
 	ContentType  string
 	HrefLang     string
 	Href         string
+	Length       string
 }

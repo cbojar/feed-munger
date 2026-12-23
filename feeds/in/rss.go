@@ -9,6 +9,9 @@ import (
 	x "github.com/cbojar/feed-munger/xmldocument/read"
 )
 
+const DublinCoreNS string = "http://purl.org/dc/elements/1.1/"
+const ContentNS string = "http://purl.org/rss/1.0/modules/content/"
+
 type RSSFormat struct {
 	document *x.Document
 }
@@ -61,6 +64,7 @@ func (format *RSSFormat) Authors() []*feeds.Person {
 	}
 
 	authors = append(authors, format.atomPersons(format.channel().ChildrenNamed("atom:author"))...)
+	authors = append(authors, format.dublinCorePersons(format.channel().ChildrenNamed("dc:creator"))...)
 
 	return authors
 }
@@ -138,31 +142,50 @@ func (format *RSSFormat) Entries() []*feeds.Entry {
 
 func (format *RSSFormat) entry(entryXML *x.Element, feedTitle string) *feeds.Entry {
 	links := []*feeds.Link{}
-	// TODO: enclosures
 	if linkXML := entryXML.ChildOrNil("link"); linkXML != nil {
 		link := &feeds.Link{
 			Relationship: "alternate",
 			ContentType:  "text/html",
 			HrefLang:     "",
 			Href:         linkXML.Text(),
+			Length:       "",
+		}
+		links = append(links, link)
+	}
+
+	if linkXML := entryXML.ChildOrNil("enclosure"); linkXML != nil {
+		link := &feeds.Link{
+			Relationship: "enclosure",
+			ContentType:  linkXML.Attribute("type"),
+			HrefLang:     "",
+			Href:         linkXML.Attribute("url"),
+			Length:       linkXML.Attribute("length"),
 		}
 		links = append(links, link)
 	}
 
 	links = append(links, format.atomLinks(entryXML.ChildrenNamed("atom:link"))...)
 
+	var authors []*feeds.Person = []*feeds.Person{}
+	authors = append(authors, format.atomPersons(entryXML.ChildrenNamed("atom:author"))...)
+	authors = append(authors, format.dublinCorePersons(entryXML.ChildrenNamed("dc:creator"))...)
+
+	var contributors []*feeds.Person = []*feeds.Person{}
+	contributors = append(contributors, format.atomPersons(entryXML.ChildrenNamed("atom:contributor"))...)
+	contributors = append(contributors, format.dublinCorePersons(entryXML.ChildrenNamed("dc:contributor"))...)
+
 	return &feeds.Entry{
 		ID:           entryXML.ChildText("guid"),
 		Title:        entryXML.ChildText("title"),
-		Updated:      nil,
+		Updated:      format.parseTime(entryXML.ChildText("atom:updated")),
 		Published:    format.parseTime(entryXML.ChildText("pubDate")),
 		Summary:      entryXML.ChildText("description"),
-		Content:      "", //TODO
+		Content:      entryXML.ChildText("content:encoded"),
 		Rights:       entryXML.ChildText("copyright"),
 		Source:       feedTitle,
 		Links:        links,
-		Authors:      format.atomPersons(entryXML.ChildrenNamed("atom:author")),
-		Contributors: []*feeds.Person{},
+		Authors:      authors,
+		Contributors: contributors,
 		Categories:   format.categories(entryXML.ChildrenNamed("category")),
 		Extensions:   format.extensionsToRSSUnder(entryXML),
 	}
@@ -177,6 +200,7 @@ func (*RSSFormat) atomLinks(elements x.Children) []*feeds.Link {
 			ContentType:  linkXML.Attribute("type"),
 			HrefLang:     linkXML.Attribute("hreflang"),
 			Href:         linkXML.Attribute("href"),
+			Length:       linkXML.Attribute("length"),
 		}
 
 		links = append(links, link)
@@ -194,6 +218,23 @@ func (format *RSSFormat) atomPersons(elements x.Children) []*feeds.Person {
 			URI:        personXML.ChildText("uri"),
 			Email:      personXML.ChildText("email"),
 			Extensions: format.extensionsToAtomUnder(personXML),
+		}
+
+		persons = append(persons, person)
+	}
+
+	return persons
+}
+
+func (format *RSSFormat) dublinCorePersons(elements x.Children) []*feeds.Person {
+	var persons []*feeds.Person = []*feeds.Person{}
+
+	for personXML := range elements {
+		person := &feeds.Person{
+			Name:       personXML.Text(),
+			URI:        "",
+			Email:      "",
+			Extensions: []*etree.Element{},
 		}
 
 		persons = append(persons, person)
@@ -248,7 +289,13 @@ func (*RSSFormat) extensionsToRSSUnder(xml *x.Element) []*etree.Element {
 	elements := []*etree.Element{}
 
 	for element := range xml.Children().ExcludeNamespaces("") {
-		if !(element.IsNamespace(AtomNS) && element.IsNamedAny("id", "author", "link")) {
+		if element.IsNamespace(AtomNS) && element.IsNamedAny("id", "author", "contributor", "link", "updated") {
+			continue
+		} else if element.IsNamespace(DublinCoreNS) && element.IsNamedAny("creator", "contributor") {
+			continue
+		} else if element.IsNamespace(ContentNS) && element.IsNamed("encoded") {
+			continue
+		} else {
 			elements = append(elements, element.Unwrap())
 		}
 	}
