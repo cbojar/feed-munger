@@ -5,11 +5,12 @@ import (
 )
 
 type Element struct {
-	element *etree.Element
+	element     *etree.Element
+	adjustments Adjustments
 }
 
 func (element *Element) SetText(value string) *Element {
-	element.element.SetText(value)
+	element.element.SetText(element.adjustments.Adjust(element.element.FullTag(), value))
 	return element
 }
 
@@ -24,7 +25,10 @@ func (element *Element) AddAttributes(attributes Attributes) *Element {
 }
 
 func (element *Element) CreateElement(name string, attributeses ...Attributes) *Element {
-	var newElement *Element = &Element{element: element.element.CreateElement(name)}
+	var newElement *Element = &Element{
+		element:     element.element.CreateElement(name),
+		adjustments: element.adjustments,
+	}
 
 	for _, attributes := range attributeses {
 		newElement.AddAttributes(attributes)

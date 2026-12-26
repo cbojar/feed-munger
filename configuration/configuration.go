@@ -21,6 +21,7 @@ type Options struct {
 	limit           uint
 	titleFilter     *regexp.Regexp
 	noOlderThan     *time.Time
+	trimWhitespace  bool
 }
 
 func Read(args []string) (*Options, error) {
@@ -35,6 +36,7 @@ func Read(args []string) (*Options, error) {
 	limit := flags.Uint("limit", 0, "Limit the number of entries output")
 	titleFilterString := flags.String("filter-title", "", "Filter out entries where the title matches the given regular expression")
 	noOlderTimestamp := flags.Int64("no-older-than", math.MinInt64, "Filter out entries older than the given unix timestamp in seconds")
+	trimWhitespace := flags.Bool("trim-whitespace", false, "Trim leading and trailing whitespace of all text nodes (default: false)")
 
 	if err := flags.Parse(args); err != nil {
 		return nil, err
@@ -71,6 +73,7 @@ func Read(args []string) (*Options, error) {
 		limit:           *limit,
 		titleFilter:     titleFilter,
 		noOlderThan:     noOlderThan,
+		trimWhitespace:  *trimWhitespace,
 	}, nil
 }
 
@@ -118,19 +121,29 @@ func (options *Options) NoOlderThan() *time.Time {
 	return options.noOlderThan
 }
 
+func (options *Options) TrimWhitespace() bool {
+	return options.trimWhitespace
+}
+
 func (options *Options) String() string {
-	return fmt.Sprintf(
-		"Configuration{output: %s, output format: %s, id: %s, name: %s, alternate: %s, self: %s, deduplicate by id: %t, limit: %d, title filter: %s, no older than: %s, inputs: %s}",
-		options.output,
-		options.outputFormat,
-		options.id,
-		options.name,
-		options.alternate,
-		options.self,
-		options.deduplicateByID,
-		options.limit,
-		options.titleFilter,
-		options.noOlderThan,
-		strings.Join(options.inputs, ", "),
-	)
+	var output *strings.Builder = &strings.Builder{}
+	fmt.Fprintf(output, "%T", options)
+	fmt.Fprint(output, "{")
+
+	fmt.Fprintf(output, "output: %s; ", options.output)
+	fmt.Fprintf(output, "output format: %s; ", options.outputFormat)
+	fmt.Fprintf(output, "id: %s; ", options.id)
+	fmt.Fprintf(output, "name: %s; ", options.name)
+	fmt.Fprintf(output, "alternate: %s; ", options.alternate)
+	fmt.Fprintf(output, "self: %s; ", options.self)
+	fmt.Fprintf(output, "deduplicate by ID: %t; ", options.deduplicateByID)
+	fmt.Fprintf(output, "limit: %d; ", options.limit)
+	fmt.Fprintf(output, "title filter: %s; ", options.titleFilter)
+	fmt.Fprintf(output, "no older than: %s; ", options.noOlderThan)
+	fmt.Fprintf(output, "trim whitespace: %t; ", options.trimWhitespace)
+	fmt.Fprintf(output, "inputs: %s", strings.Join(options.inputs, ", "))
+
+	fmt.Fprint(output, "}")
+
+	return output.String()
 }

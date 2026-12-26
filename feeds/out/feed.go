@@ -3,6 +3,7 @@ package out
 import (
 	"fmt"
 
+	c "github.com/cbojar/feed-munger/configuration"
 	"github.com/cbojar/feed-munger/feeds"
 )
 
@@ -17,13 +18,16 @@ type feed struct {
 	filters EntryFilter
 }
 
-func NewFeed(outputFormat string, filters EntryFilter) (Feed, error) {
+func NewFeed(options *c.Options) (Feed, error) {
+	var filters EntryFilter = filtersFor(options)
+	var outputFormat string = options.OutputFormat()
+
 	var format Format
 	switch outputFormat {
 	case "atom":
-		format = NewAtomFormat()
+		format = NewAtomFormat(options)
 	case "rss":
-		format = NewRSSFormat()
+		format = NewRSSFormat(options)
 	default:
 		return nil, fmt.Errorf("unrecognized output format: %s", outputFormat)
 	}

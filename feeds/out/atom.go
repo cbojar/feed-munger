@@ -11,8 +11,12 @@ type AtomFormat struct {
 	document *x.Document
 }
 
-func NewAtomFormat() *AtomFormat {
-	var document *x.Document = x.NewDocument("feed")
+type AtomOptions interface {
+	x.AdjustmentOptions
+}
+
+func NewAtomFormat(options AtomOptions) *AtomFormat {
+	var document *x.Document = x.NewDocument("feed", x.AdjustmentsFor(options))
 	document.Root().AddAttributes(x.Attributes{"xmlns": "http://www.w3.org/2005/Atom"})
 
 	return &AtomFormat{document: document}

@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"time"
 
-	c "github.com/cbojar/feed-munger/configuration"
 	"github.com/cbojar/feed-munger/feeds"
 	"github.com/hashicorp/go-set"
 )
@@ -13,7 +12,14 @@ type EntryFilter interface {
 	ShouldAdd(*feeds.Entry) bool
 }
 
-func FiltersFor(options *c.Options) EntryFilter {
+type FilterOptions interface {
+	DeduplicateByID() bool
+	Limit() uint
+	TitleFilter() *regexp.Regexp
+	NoOlderThan() *time.Time
+}
+
+func filtersFor(options FilterOptions) EntryFilter {
 	var filters EntryFilter = &AlwaysEntryFilter{}
 	if options.DeduplicateByID() {
 		filters = FilterByUniqueIDs(filters)

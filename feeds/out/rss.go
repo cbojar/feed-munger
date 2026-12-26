@@ -15,8 +15,12 @@ type RSSFormat struct {
 	channel  *x.Element
 }
 
-func NewRSSFormat() *RSSFormat {
-	var document *x.Document = x.NewDocument("rss")
+type RSSOptions interface {
+	x.AdjustmentOptions
+}
+
+func NewRSSFormat(options RSSOptions) *RSSFormat {
+	var document *x.Document = x.NewDocument("rss", x.AdjustmentsFor(options))
 
 	var root *x.Element = document.Root().AddAttributes(x.Attributes{
 		"version":       "2.0",
