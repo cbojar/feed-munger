@@ -34,7 +34,7 @@ func filtersFor(options FilterOptions) EntryFilter {
 	}
 
 	if noOlderThan := options.NoOlderThan(); noOlderThan != nil {
-		filters = FilterOlderThan(noOlderThan, filters)
+		filters = FilterModifiedOlderThan(noOlderThan, filters)
 	}
 
 	return filters
@@ -112,18 +112,18 @@ func (filter *TitleFilter) ShouldAdd(entry *feeds.Entry) bool {
 	return !filter.pattern.MatchString(entry.Title) && filter.next.ShouldAdd(entry)
 }
 
-type NoOlderThanFilter struct {
+type ModifiedNoOlderThanFilter struct {
 	threshold *time.Time
 	next      EntryFilter
 }
 
-func FilterOlderThan(threshold *time.Time, next EntryFilter) *NoOlderThanFilter {
-	return &NoOlderThanFilter{
+func FilterModifiedOlderThan(threshold *time.Time, next EntryFilter) *ModifiedNoOlderThanFilter {
+	return &ModifiedNoOlderThanFilter{
 		threshold: threshold,
 		next:      next,
 	}
 }
 
-func (filter *NoOlderThanFilter) ShouldAdd(entry *feeds.Entry) bool {
-	return !entry.Timestamp().Before(*filter.threshold) && filter.next.ShouldAdd(entry)
+func (filter *ModifiedNoOlderThanFilter) ShouldAdd(entry *feeds.Entry) bool {
+	return !entry.Modified().Before(*filter.threshold) && filter.next.ShouldAdd(entry)
 }

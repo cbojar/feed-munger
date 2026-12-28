@@ -69,8 +69,8 @@ func (format *AtomFormat) AddEntry(entry *feeds.Entry) {
 		CreateTextChild("id", entry.ID).
 		CreateTextChild("title", entry.Title)
 
-	entryXML.CreateTextChild("updated", entry.TimestampFormatted(time.RFC3339))
-	entryXML.CreateTextChild("published", entry.PublishedFormatted(time.RFC3339))
+	entryXML.CreateTextChild("updated", entry.ModifiedFormatted(time.RFC3339))
+	entryXML.CreateTextChild("published", entry.ReleasedFormatted(time.RFC3339))
 
 	for _, link := range entry.Links {
 		format.addLink(entryXML, link)

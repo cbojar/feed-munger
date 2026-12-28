@@ -1,6 +1,8 @@
 package feeds
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/beevik/etree"
@@ -32,42 +34,54 @@ func (entry *Entry) ArticleLink() *Link {
 	return nil
 }
 
-func (entry *Entry) TimestampFormatted(format string) string {
-	if entry.Updated != nil {
-		return entry.Updated.Format(format)
-	} else if entry.Published != nil {
-		return entry.Published.Format(format)
-	} else {
+func (entry *Entry) Released() *time.Time {
+	return firstOf(entry.Published, entry.Updated, &time.Time{})
+}
+
+func (entry *Entry) Modified() *time.Time {
+	return firstOf(entry.Updated, entry.Published, &time.Time{})
+}
+
+func (entry *Entry) ModifiedFormatted(format string) string {
+	if timestamp := firstOf(entry.Updated, entry.Published); timestamp == nil {
 		return ""
+	} else {
+		return timestamp.Format(format)
 	}
 }
 
-func (entry *Entry) UpdatedFormatted(format string) string {
-	if entry.Updated != nil {
-		return entry.Updated.Format(format)
-	} else {
+func (entry *Entry) ReleasedFormatted(format string) string {
+	if timestamp := firstOf(entry.Published, entry.Updated); timestamp == nil {
 		return ""
-	}
-}
-
-func (entry *Entry) PublishedFormatted(format string) string {
-	if entry.Published != nil {
-		return entry.Published.Format(format)
 	} else {
-		return ""
+		return timestamp.Format(format)
 	}
 }
 
-func (entry *Entry) Timestamp() *time.Time {
-	if entry.Updated != nil {
-		return entry.Updated
-	} else if entry.Published != nil {
-		return entry.Published
-	} else {
-		return &time.Time{}
-	}
+func (entry *Entry) CompareModified(other *Entry) int {
+	return entry.Modified().Compare(*other.Modified())
 }
 
-func (entry *Entry) CompareDate(other *Entry) int {
-	return entry.Timestamp().Compare(*other.Timestamp())
+func (entry *Entry) CompareReleased(other *Entry) int {
+	return entry.Released().Compare(*other.Released())
+}
+
+func (entry *Entry) CompareTitle(other *Entry) int {
+	return strings.Compare(entry.comparableTitle(), other.comparableTitle())
+}
+
+func (entry *Entry) comparableTitle() string {
+	return string(slices.DeleteFunc([]rune(strings.ToLower(entry.Title)), func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	}))
+}
+
+func firstOf(values ...*time.Time) *time.Time {
+	for _, value := range values {
+		if value != nil {
+			return value
+		}
+	}
+
+	return nil
 }

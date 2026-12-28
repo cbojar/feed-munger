@@ -94,8 +94,8 @@ func (format *RSSFormat) AddEntry(entry *feeds.Entry) {
 	entryXML.
 		CreateTextChild("guid", entry.ID, x.Attributes{"isPermaLink": "false"}).
 		CreateTextChild("title", entry.Title).
-		CreateTextChild("atom:updated", entry.TimestampFormatted(time.RFC3339)).
-		CreateTextChild("pubDate", entry.PublishedFormatted(rfc822))
+		CreateTextChild("atom:updated", entry.ModifiedFormatted(time.RFC3339)).
+		CreateTextChild("pubDate", entry.ReleasedFormatted(rfc822))
 
 	if link := entry.ArticleLink(); link != nil {
 		entryXML.CreateTextChild("link", link.Href)
