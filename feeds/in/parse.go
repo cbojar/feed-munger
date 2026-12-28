@@ -4,11 +4,22 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/cbojar/feed-munger/feeds/sort"
 	x "github.com/cbojar/feed-munger/xmldocument/read"
 )
 
-func ParseAll(datas []io.ReadCloser) (*Feeds, error) {
-	documents := &Feeds{feeds: make([]*Feed, 0, len(datas))}
+type FeedOptions interface {
+	PreSort() (string, string)
+}
+
+func ParseAll(options FeedOptions, datas []io.ReadCloser) (*Feeds, error) {
+	var entrySort sort.EntrySort
+	var err error
+	if entrySort, err = sort.SortFor(options.PreSort()); err != nil {
+		return nil, err
+	}
+
+	documents := &Feeds{feeds: make([]*Feed, 0, len(datas)), sort: entrySort}
 
 	for _, data := range datas {
 		if document, err := parse(data); err != nil {

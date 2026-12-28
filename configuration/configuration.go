@@ -10,18 +10,20 @@ import (
 )
 
 type Options struct {
-	inputs          []string
-	output          string
-	outputFormat    string
-	id              string
-	name            string
-	alternate       string
-	self            string
-	deduplicateByID bool
-	limit           uint
-	titleFilter     *regexp.Regexp
-	noOlderThan     *time.Time
-	trimWhitespace  bool
+	inputs           []string
+	output           string
+	outputFormat     string
+	id               string
+	name             string
+	alternate        string
+	self             string
+	deduplicateByID  bool
+	limit            uint
+	titleFilter      *regexp.Regexp
+	noOlderThan      *time.Time
+	trimWhitespace   bool
+	preSortField     string
+	preSortDirection string
 }
 
 func Read(args []string) (*Options, error) {
@@ -37,6 +39,7 @@ func Read(args []string) (*Options, error) {
 	titleFilterString := flags.String("filter-title", "", "Filter out entries where the title matches the given regular expression")
 	noOlderTimestamp := flags.Int64("no-older-than", math.MinInt64, "Filter out entries older than the given unix timestamp in seconds")
 	trimWhitespace := flags.Bool("trim-whitespace", false, "Trim leading and trailing whitespace of all text nodes (default: false)")
+	preSortSpec := flags.String("pre-sort", "updated:desc", "Sort the entries before filtering, format is <field:updated|published|title>:<direction:asc|desc> (default: updated:desc)")
 
 	if err := flags.Parse(args); err != nil {
 		return nil, err
@@ -56,24 +59,35 @@ func Read(args []string) (*Options, error) {
 		noOlderThan = &noOlderThanDirect
 	}
 
+	var preSortField string
+	var preSortDirection string
+	if field, direction, found := strings.Cut(*preSortSpec, ":"); !found {
+		return nil, fmt.Errorf("Invalid pre-sort spec: %s", *preSortSpec)
+	} else {
+		preSortField = strings.ToLower(field)
+		preSortDirection = strings.ToLower(direction)
+	}
+
 	inputs := flags.Args()
 	if len(inputs) == 0 {
 		return nil, fmt.Errorf("No input files given")
 	}
 
 	return &Options{
-		inputs:          inputs,
-		output:          *output,
-		outputFormat:    strings.ToLower(*outputFormat),
-		id:              *id,
-		name:            *name,
-		alternate:       *alternate,
-		self:            *self,
-		deduplicateByID: *deduplicateByID,
-		limit:           *limit,
-		titleFilter:     titleFilter,
-		noOlderThan:     noOlderThan,
-		trimWhitespace:  *trimWhitespace,
+		inputs:           inputs,
+		output:           *output,
+		outputFormat:     strings.ToLower(*outputFormat),
+		id:               *id,
+		name:             *name,
+		alternate:        *alternate,
+		self:             *self,
+		deduplicateByID:  *deduplicateByID,
+		limit:            *limit,
+		titleFilter:      titleFilter,
+		noOlderThan:      noOlderThan,
+		trimWhitespace:   *trimWhitespace,
+		preSortField:     preSortField,
+		preSortDirection: preSortDirection,
 	}, nil
 }
 
@@ -125,6 +139,10 @@ func (options *Options) TrimWhitespace() bool {
 	return options.trimWhitespace
 }
 
+func (options *Options) PreSort() (string, string) {
+	return options.preSortField, options.preSortDirection
+}
+
 func (options *Options) String() string {
 	var output *strings.Builder = &strings.Builder{}
 	fmt.Fprintf(output, "%T", options)
@@ -141,6 +159,7 @@ func (options *Options) String() string {
 	fmt.Fprintf(output, "title filter: %s; ", options.titleFilter)
 	fmt.Fprintf(output, "no older than: %s; ", options.noOlderThan)
 	fmt.Fprintf(output, "trim whitespace: %t; ", options.trimWhitespace)
+	fmt.Fprintf(output, "pre-sort: %s:%s, ", options.preSortField, options.preSortDirection)
 	fmt.Fprintf(output, "inputs: %s", strings.Join(options.inputs, ", "))
 
 	fmt.Fprint(output, "}")

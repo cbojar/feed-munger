@@ -14,7 +14,7 @@ get started with.
 - [X] Set feed ID, name, and alternate URL from flags
 - [X] Ingest and merge multiple atom feeds and output atom feed
 - [X] Sort data by updated/published date
-- [ ] Sort ascending or descending before filtering
+- [X] Sort ascending or descending before filtering
 - [ ] Sort ascending or descending after filtering
 - [X] Dedupe items with the same ID
 - [X] Clean data (ex: trim whitespace in elements)

@@ -21,7 +21,7 @@ func main() {
 	check(err, "Error reading files")
 	defer closer()
 
-	documents, err := in.ParseAll(inputs)
+	documents, err := in.ParseAll(options, inputs)
 	check(err, "Error parsing files")
 
 	document, err := processFiles(options, documents)

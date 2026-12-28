@@ -4,10 +4,12 @@ import (
 	"slices"
 
 	"github.com/cbojar/feed-munger/feeds"
+	"github.com/cbojar/feed-munger/feeds/sort"
 )
 
 type Feeds struct {
 	feeds []*Feed
+	sort  sort.EntrySort
 }
 
 func (in *Feeds) Masthead() *feeds.Masthead {
@@ -77,9 +79,7 @@ func (in *Feeds) Entries() []*feeds.Entry {
 		entries = append(entries, feed.Entries...)
 	}
 
-	slices.SortFunc(entries, func(entry1 *feeds.Entry, entry2 *feeds.Entry) int {
-		return entry2.CompareModified(entry1)
-	})
+	slices.SortFunc(entries, in.sort)
 
 	return entries
 }
