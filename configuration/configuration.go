@@ -10,20 +10,22 @@ import (
 )
 
 type Options struct {
-	inputs           []string
-	output           string
-	outputFormat     string
-	id               string
-	name             string
-	alternate        string
-	self             string
-	deduplicateByID  bool
-	limit            uint
-	titleFilter      *regexp.Regexp
-	noOlderThan      *time.Time
-	trimWhitespace   bool
-	preSortField     string
-	preSortDirection string
+	inputs            []string
+	output            string
+	outputFormat      string
+	id                string
+	name              string
+	alternate         string
+	self              string
+	deduplicateByID   bool
+	limit             uint
+	titleFilter       *regexp.Regexp
+	noOlderThan       *time.Time
+	trimWhitespace    bool
+	preSortField      string
+	preSortDirection  string
+	postSortField     string
+	postSortDirection string
 }
 
 func Read(args []string) (*Options, error) {
@@ -40,6 +42,7 @@ func Read(args []string) (*Options, error) {
 	noOlderTimestamp := flags.Int64("no-older-than", math.MinInt64, "Filter out entries older than the given unix timestamp in seconds")
 	trimWhitespace := flags.Bool("trim-whitespace", false, "Trim leading and trailing whitespace of all text nodes (default: false)")
 	preSortSpec := flags.String("pre-sort", "updated:desc", "Sort the entries before filtering, format is <field:updated|published|title>:<direction:asc|desc> (default: updated:desc)")
+	postSortSpec := flags.String("post-sort", "updated:desc", "Sort the entries after filtering, format is <field:updated|published|title>:<direction:asc|desc> (default: updated:desc)")
 
 	if err := flags.Parse(args); err != nil {
 		return nil, err
@@ -68,26 +71,37 @@ func Read(args []string) (*Options, error) {
 		preSortDirection = strings.ToLower(direction)
 	}
 
+	var postSortField string
+	var postSortDirection string
+	if field, direction, found := strings.Cut(*postSortSpec, ":"); !found {
+		return nil, fmt.Errorf("Invalid post-sort spec: %s", *preSortSpec)
+	} else {
+		postSortField = strings.ToLower(field)
+		postSortDirection = strings.ToLower(direction)
+	}
+
 	inputs := flags.Args()
 	if len(inputs) == 0 {
 		return nil, fmt.Errorf("No input files given")
 	}
 
 	return &Options{
-		inputs:           inputs,
-		output:           *output,
-		outputFormat:     strings.ToLower(*outputFormat),
-		id:               *id,
-		name:             *name,
-		alternate:        *alternate,
-		self:             *self,
-		deduplicateByID:  *deduplicateByID,
-		limit:            *limit,
-		titleFilter:      titleFilter,
-		noOlderThan:      noOlderThan,
-		trimWhitespace:   *trimWhitespace,
-		preSortField:     preSortField,
-		preSortDirection: preSortDirection,
+		inputs:            inputs,
+		output:            *output,
+		outputFormat:      strings.ToLower(*outputFormat),
+		id:                *id,
+		name:              *name,
+		alternate:         *alternate,
+		self:              *self,
+		deduplicateByID:   *deduplicateByID,
+		limit:             *limit,
+		titleFilter:       titleFilter,
+		noOlderThan:       noOlderThan,
+		trimWhitespace:    *trimWhitespace,
+		preSortField:      preSortField,
+		preSortDirection:  preSortDirection,
+		postSortField:     postSortField,
+		postSortDirection: postSortDirection,
 	}, nil
 }
 
@@ -143,6 +157,10 @@ func (options *Options) PreSort() (string, string) {
 	return options.preSortField, options.preSortDirection
 }
 
+func (options *Options) PostSort() (string, string) {
+	return options.postSortField, options.postSortDirection
+}
+
 func (options *Options) String() string {
 	var output *strings.Builder = &strings.Builder{}
 	fmt.Fprintf(output, "%T", options)
@@ -160,6 +178,7 @@ func (options *Options) String() string {
 	fmt.Fprintf(output, "no older than: %s; ", options.noOlderThan)
 	fmt.Fprintf(output, "trim whitespace: %t; ", options.trimWhitespace)
 	fmt.Fprintf(output, "pre-sort: %s:%s, ", options.preSortField, options.preSortDirection)
+	fmt.Fprintf(output, "post-sort: %s:%s, ", options.postSortField, options.postSortDirection)
 	fmt.Fprintf(output, "inputs: %s", strings.Join(options.inputs, ", "))
 
 	fmt.Fprint(output, "}")

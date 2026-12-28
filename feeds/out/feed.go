@@ -2,9 +2,10 @@ package out
 
 import (
 	"fmt"
+	"slices"
 
-	c "github.com/cbojar/feed-munger/configuration"
 	"github.com/cbojar/feed-munger/feeds"
+	"github.com/cbojar/feed-munger/feeds/sort"
 )
 
 type Feed interface {
@@ -13,14 +14,29 @@ type Feed interface {
 	Bytes() ([]byte, error)
 }
 
+type FeedOptions interface {
+	FilterOptions
+	AtomOptions
+	RSSOptions
+	PostSort() (string, string)
+	OutputFormat() string
+}
+
 type feed struct {
 	format  Format
 	filters EntryFilter
+	sort    sort.EntrySort
 }
 
-func NewFeed(options *c.Options) (Feed, error) {
+func NewFeed(options FeedOptions) (Feed, error) {
 	var filters EntryFilter = filtersFor(options)
 	var outputFormat string = options.OutputFormat()
+
+	var entrySort sort.EntrySort
+	var err error
+	if entrySort, err = sort.SortFor(options.PostSort()); err != nil {
+		return nil, err
+	}
 
 	var format Format
 	switch outputFormat {
@@ -32,7 +48,7 @@ func NewFeed(options *c.Options) (Feed, error) {
 		return nil, fmt.Errorf("unrecognized output format: %s", outputFormat)
 	}
 
-	return &feed{format: format, filters: filters}, nil
+	return &feed{format: format, filters: filters, sort: entrySort}, nil
 }
 
 func (feed *feed) BuildMasthead(masthead *feeds.Masthead) {
@@ -40,10 +56,18 @@ func (feed *feed) BuildMasthead(masthead *feeds.Masthead) {
 }
 
 func (feed *feed) AddEntries(entries []*feeds.Entry) {
+	var filtered []*feeds.Entry = []*feeds.Entry{}
+
 	for _, entry := range entries {
 		if feed.filters.ShouldAdd(entry) {
-			feed.format.AddEntry(entry)
+			filtered = append(filtered, entry)
 		}
+	}
+
+	slices.SortFunc(filtered, feed.sort)
+
+	for _, entry := range filtered {
+		feed.format.AddEntry(entry)
 	}
 }
 

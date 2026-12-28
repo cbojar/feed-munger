@@ -15,7 +15,7 @@ get started with.
 - [X] Ingest and merge multiple atom feeds and output atom feed
 - [X] Sort data by updated/published date
 - [X] Sort ascending or descending before filtering
-- [ ] Sort ascending or descending after filtering
+- [X] Sort ascending or descending after filtering
 - [X] Dedupe items with the same ID
 - [X] Clean data (ex: trim whitespace in elements)
 - [X] Limit number of items in output feed
