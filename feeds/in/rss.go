@@ -12,12 +12,17 @@ import (
 const DublinCoreNS string = "http://purl.org/dc/elements/1.1/"
 const ContentNS string = "http://purl.org/rss/1.0/modules/content/"
 
-type RSSFormat struct {
-	document *x.Document
+type RSSOptions interface {
+	IgnoreLastBuild() bool
 }
 
-func NewRSSFormat(document *x.Document) *RSSFormat {
-	return &RSSFormat{document: document}
+type RSSFormat struct {
+	document        *x.Document
+	ignoreLastBuild bool
+}
+
+func NewRSSFormat(options RSSOptions, document *x.Document) *RSSFormat {
+	return &RSSFormat{document: document, ignoreLastBuild: options.IgnoreLastBuild()}
 }
 
 func (format *RSSFormat) channel() *x.Element {
@@ -126,7 +131,11 @@ func (format *RSSFormat) Published() *time.Time {
 }
 
 func (format *RSSFormat) Updated() *time.Time {
-	return format.parseTime(format.channel().ChildText("lastBuildDate"))
+	if format.ignoreLastBuild {
+		return format.Published()
+	} else {
+		return format.parseTime(format.channel().ChildText("lastBuildDate"))
+	}
 }
 
 func (format *RSSFormat) Entries() []*feeds.Entry {

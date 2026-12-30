@@ -9,6 +9,7 @@ import (
 )
 
 type FeedOptions interface {
+	RSSOptions
 	PreSort() (string, string)
 }
 
@@ -22,7 +23,7 @@ func ParseAll(options FeedOptions, datas []io.ReadCloser) (*Feeds, error) {
 	documents := &Feeds{feeds: make([]*Feed, 0, len(datas)), sort: entrySort}
 
 	for _, data := range datas {
-		if document, err := parse(data); err != nil {
+		if document, err := parse(options, data); err != nil {
 			return nil, err
 		} else {
 			documents.append(document)
@@ -32,11 +33,11 @@ func ParseAll(options FeedOptions, datas []io.ReadCloser) (*Feeds, error) {
 	return documents, nil
 }
 
-func parse(data io.ReadCloser) (*Feed, error) {
+func parse(options FeedOptions, data io.ReadCloser) (*Feed, error) {
 	if document, err := x.DocumentFrom(data); err != nil {
 		return nil, err
 	} else if root := document.Root(); root.IsNamed("rss") {
-		return NewFeed(NewRSSFormat(document)), nil
+		return NewFeed(NewRSSFormat(options, document)), nil
 	} else if root.IsNamed("feed") {
 		return NewFeed(NewAtomFormat(document)), nil
 	} else {
