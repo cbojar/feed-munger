@@ -11,12 +11,14 @@ import (
 const rfc822 string = "Mon, 02 Jan 2006 15:04:05 -0700"
 
 type RSSFormat struct {
-	document *x.Document
-	channel  *x.Element
+	document     *x.Document
+	channel      *x.Element
+	updatedIsNow bool
 }
 
 type RSSOptions interface {
 	x.AdjustmentOptions
+	UpdatedIsNow() bool
 }
 
 func NewRSSFormat(options RSSOptions) *RSSFormat {
@@ -31,7 +33,11 @@ func NewRSSFormat(options RSSOptions) *RSSFormat {
 
 	var channel *x.Element = root.CreateElement("channel")
 
-	return &RSSFormat{document: document, channel: channel}
+	return &RSSFormat{
+		document:     document,
+		channel:      channel,
+		updatedIsNow: options.UpdatedIsNow(),
+	}
 }
 
 func (format *RSSFormat) BuildMasthead(masthead *feeds.Masthead) {
@@ -81,11 +87,16 @@ func (format *RSSFormat) BuildMasthead(masthead *feeds.Masthead) {
 		format.addCategory(format.channel, category)
 	}
 
-	format.channel.CreateTextChild("pubDate", masthead.TimestampFormatted(rfc822))
+	format.channel.CreateTextChild("pubDate", masthead.ReleasedFormatted(rfc822))
 
-	var now time.Time = time.Now()
-	format.channel.CreateTextChild("atom:updated", now.Format(time.RFC3339))
-	format.channel.CreateTextChild("lastBuildDate", now.Format(rfc822))
+	if format.updatedIsNow {
+		var now time.Time = time.Now()
+		format.channel.CreateTextChild("atom:updated", now.Format(time.RFC3339))
+		format.channel.CreateTextChild("lastBuildDate", now.Format(rfc822))
+	} else {
+		format.channel.CreateTextChild("atom:updated", masthead.ModifiedFormatted(time.RFC3339))
+		format.channel.CreateTextChild("lastBuildDate", masthead.ModifiedFormatted(rfc822))
+	}
 }
 
 func (format *RSSFormat) AddEntry(entry *feeds.Entry) {

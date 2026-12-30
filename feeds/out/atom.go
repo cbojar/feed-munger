@@ -8,18 +8,20 @@ import (
 )
 
 type AtomFormat struct {
-	document *x.Document
+	document     *x.Document
+	updatedIsNow bool
 }
 
 type AtomOptions interface {
 	x.AdjustmentOptions
+	UpdatedIsNow() bool
 }
 
 func NewAtomFormat(options AtomOptions) *AtomFormat {
 	var document *x.Document = x.NewDocument("feed", x.AdjustmentsFor(options))
 	document.Root().AddAttributes(x.Attributes{"xmlns": "http://www.w3.org/2005/Atom"})
 
-	return &AtomFormat{document: document}
+	return &AtomFormat{document: document, updatedIsNow: options.UpdatedIsNow()}
 }
 
 func (format *AtomFormat) BuildMasthead(masthead *feeds.Masthead) {
@@ -59,7 +61,11 @@ func (format *AtomFormat) BuildMasthead(masthead *feeds.Masthead) {
 		format.addCategory(root, category)
 	}
 
-	root.CreateTextChild("updated", time.Now().Format(time.RFC3339))
+	if format.updatedIsNow {
+		root.CreateTextChild("updated", time.Now().Format(time.RFC3339))
+	} else {
+		root.CreateTextChild("updated", masthead.ModifiedFormatted(time.RFC3339))
+	}
 }
 
 func (format *AtomFormat) AddEntry(entry *feeds.Entry) {

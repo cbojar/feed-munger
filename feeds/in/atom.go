@@ -1,6 +1,7 @@
 package in
 
 import (
+	"strings"
 	"time"
 
 	"github.com/beevik/etree"
@@ -183,7 +184,7 @@ func (*AtomFormat) categories(elements x.Children) []*feeds.Category {
 func (*AtomFormat) parseTime(text string) *time.Time {
 	if text == "" {
 		return nil
-	} else if parsed, err := time.Parse(time.RFC3339, text); err != nil {
+	} else if parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(text)); err != nil {
 		return nil
 	} else {
 		return &parsed

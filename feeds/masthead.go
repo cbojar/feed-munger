@@ -54,14 +54,12 @@ func (id *Masthead) SelfLink() *Link {
 	}
 }
 
-func (id *Masthead) TimestampFormatted(format string) string {
-	if id.Updated != nil {
-		return id.Updated.Format(format)
-	} else if id.Published != nil {
-		return id.Published.Format(format)
-	} else {
-		return ""
-	}
+func (id *Masthead) ReleasedFormatted(format string) string {
+	return firstOfFormatted(format, id.Published, id.Updated)
+}
+
+func (id *Masthead) ModifiedFormatted(format string) string {
+	return firstOfFormatted(format, id.Updated, id.Published)
 }
 
 func (id *Masthead) FillInWith(other *Masthead) *Masthead {

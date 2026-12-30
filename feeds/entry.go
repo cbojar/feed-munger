@@ -43,19 +43,11 @@ func (entry *Entry) Modified() *time.Time {
 }
 
 func (entry *Entry) ModifiedFormatted(format string) string {
-	if timestamp := firstOf(entry.Updated, entry.Published); timestamp == nil {
-		return ""
-	} else {
-		return timestamp.Format(format)
-	}
+	return firstOfFormatted(format, entry.Updated, entry.Published)
 }
 
 func (entry *Entry) ReleasedFormatted(format string) string {
-	if timestamp := firstOf(entry.Published, entry.Updated); timestamp == nil {
-		return ""
-	} else {
-		return timestamp.Format(format)
-	}
+	return firstOfFormatted(format, entry.Published, entry.Updated)
 }
 
 func (entry *Entry) CompareModified(other *Entry) int {
@@ -74,14 +66,4 @@ func (entry *Entry) comparableTitle() string {
 	return string(slices.DeleteFunc([]rune(strings.ToLower(entry.Title)), func(r rune) bool {
 		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
 	}))
-}
-
-func firstOf(values ...*time.Time) *time.Time {
-	for _, value := range values {
-		if value != nil {
-			return value
-		}
-	}
-
-	return nil
 }

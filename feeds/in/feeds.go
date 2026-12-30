@@ -2,6 +2,7 @@ package in
 
 import (
 	"slices"
+	"time"
 
 	"github.com/cbojar/feed-munger/feeds"
 	"github.com/cbojar/feed-munger/feeds/sort"
@@ -32,8 +33,8 @@ func (in *Feeds) Masthead() *feeds.Masthead {
 		Image:       first.Image,
 		Language:    first.Language,
 		Links:       in.links(),
-		Published:   first.Published,
-		Updated:     first.Updated,
+		Published:   in.published(),
+		Updated:     in.updated(),
 	}
 }
 
@@ -57,6 +58,34 @@ func allOf[T any](in *Feeds, these func(*Feed) []T) []T {
 	}
 
 	return all
+}
+
+func (in *Feeds) published() *time.Time {
+	var published *time.Time = nil
+
+	for _, feed := range in.feeds {
+		if published == nil {
+			published = feed.Published
+		} else if feed.Published != nil && feed.Published.After(*published) {
+			published = feed.Published
+		}
+	}
+
+	return published
+}
+
+func (in *Feeds) updated() *time.Time {
+	var updated *time.Time = nil
+
+	for _, feed := range in.feeds {
+		if updated == nil {
+			updated = feed.Updated
+		} else if feed.Updated != nil && feed.Updated.After(*updated) {
+			updated = feed.Updated
+		}
+	}
+
+	return updated
 }
 
 func (in *Feeds) All() []*Feed {

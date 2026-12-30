@@ -29,6 +29,7 @@ type Options struct {
 	preSortDirection  string
 	postSortField     string
 	postSortDirection string
+	updatedIsNow      bool
 }
 
 func Read(args []string) (*Options, error) {
@@ -46,6 +47,7 @@ func Read(args []string) (*Options, error) {
 	trimWhitespace := flags.Bool("trim-whitespace", false, "Trim leading and trailing whitespace of all text nodes (default: false)")
 	preSortSpec := flags.String("pre-sort", "updated:desc", "Sort the entries before filtering, format is <field:updated|published|title>:<direction:asc|desc> (default: updated:desc)")
 	postSortSpec := flags.String("post-sort", "updated:desc", "Sort the entries after filtering, format is <field:updated|published|title>:<direction:asc|desc> (default: updated:desc)")
+	updatedIsNow := flags.Bool("updated-is-now", false, "Set the updated timestamp to now instead of the most recently updated feed (default: false)")
 
 	if err := flags.Parse(args); err != nil {
 		return nil, err
@@ -105,6 +107,7 @@ func Read(args []string) (*Options, error) {
 		preSortDirection:  preSortDirection,
 		postSortField:     postSortField,
 		postSortDirection: postSortDirection,
+		updatedIsNow:      *updatedIsNow,
 	}, nil
 }
 
@@ -164,6 +167,10 @@ func (options *Options) PostSort() (string, string) {
 	return options.postSortField, options.postSortDirection
 }
 
+func (options *Options) UpdatedIsNow() bool {
+	return options.updatedIsNow
+}
+
 func (options *Options) String() string {
 	var output *strings.Builder = &strings.Builder{}
 	fmt.Fprintf(output,
@@ -206,6 +213,7 @@ func (options *Options) String() string {
 	fmt.Fprintf(output, "trim whitespace: %t\n", options.trimWhitespace)
 	fmt.Fprintf(output, "pre-sort: %s:%s\n", options.preSortField, options.preSortDirection)
 	fmt.Fprintf(output, "post-sort: %s:%s\n", options.postSortField, options.postSortDirection)
+	fmt.Fprintf(output, "updated is now: %t\n", options.updatedIsNow)
 
 	fmt.Fprintf(output, "inputs: %s\n", strings.Join(options.inputs, ", "))
 
