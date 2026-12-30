@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
+
+var version string = "development"
 
 type Options struct {
 	inputs            []string
@@ -163,25 +166,48 @@ func (options *Options) PostSort() (string, string) {
 
 func (options *Options) String() string {
 	var output *strings.Builder = &strings.Builder{}
-	fmt.Fprintf(output, "%T", options)
-	fmt.Fprint(output, "{")
+	fmt.Fprintf(output,
+		"feed-munger %s-%s/%s (%s)\n",
+		version, runtime.GOOS, runtime.GOARCH, runtime.Version())
 
-	fmt.Fprintf(output, "output: %s; ", options.output)
-	fmt.Fprintf(output, "output format: %s; ", options.outputFormat)
-	fmt.Fprintf(output, "id: %s; ", options.id)
-	fmt.Fprintf(output, "name: %s; ", options.name)
-	fmt.Fprintf(output, "alternate: %s; ", options.alternate)
-	fmt.Fprintf(output, "self: %s; ", options.self)
-	fmt.Fprintf(output, "deduplicate by ID: %t; ", options.deduplicateByID)
-	fmt.Fprintf(output, "limit: %d; ", options.limit)
-	fmt.Fprintf(output, "title filter: %s; ", options.titleFilter)
-	fmt.Fprintf(output, "no older than: %s; ", options.noOlderThan)
-	fmt.Fprintf(output, "trim whitespace: %t; ", options.trimWhitespace)
-	fmt.Fprintf(output, "pre-sort: %s:%s, ", options.preSortField, options.preSortDirection)
-	fmt.Fprintf(output, "post-sort: %s:%s, ", options.postSortField, options.postSortDirection)
-	fmt.Fprintf(output, "inputs: %s", strings.Join(options.inputs, ", "))
+	fmt.Fprintf(output, "output: %s\n", options.output)
+	fmt.Fprintf(output, "output format: %s\n", options.outputFormat)
 
-	fmt.Fprint(output, "}")
+	if options.id != "" {
+		fmt.Fprintf(output, "id: %s\n", options.id)
+	}
+
+	if options.name != "" {
+		fmt.Fprintf(output, "name: %s\n", options.name)
+	}
+
+	if options.alternate != "" {
+		fmt.Fprintf(output, "alternate: %s\n", options.alternate)
+	}
+
+	if options.self != "" {
+		fmt.Fprintf(output, "self: %s\n", options.self)
+	}
+
+	fmt.Fprintf(output, "deduplicate by ID: %t\n", options.deduplicateByID)
+
+	if options.limit > 0 {
+		fmt.Fprintf(output, "limit: %d\n", options.limit)
+	}
+
+	if options.titleFilter != nil {
+		fmt.Fprintf(output, "title filter: %s\n", options.titleFilter)
+	}
+
+	if options.noOlderThan != nil {
+		fmt.Fprintf(output, "no older than: %s\n", options.noOlderThan)
+	}
+
+	fmt.Fprintf(output, "trim whitespace: %t\n", options.trimWhitespace)
+	fmt.Fprintf(output, "pre-sort: %s:%s\n", options.preSortField, options.preSortDirection)
+	fmt.Fprintf(output, "post-sort: %s:%s\n", options.postSortField, options.postSortDirection)
+
+	fmt.Fprintf(output, "inputs: %s\n", strings.Join(options.inputs, ", "))
 
 	return output.String()
 }
